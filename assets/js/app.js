@@ -2319,6 +2319,8 @@ async function init(){
   // A player signed in with their code is that player on this device.
   signedInPlayer = admin ? null : player;
   if(signedInPlayer){ try { localStorage.setItem(VIEWER_STORAGE_KEY, signedInPlayer.name); } catch(e){ /* not kept: fine */ } }
+  // For Admin › Player setup: this player has been here (playerSetupScreen.js).
+  if(typeof notePlayerSeen === 'function') setTimeout(() => notePlayerSeen(), 0);
   const byPassword = unlocked && legacyAdminPasswordOn();
   if(admin) adminRole = admin.role;
   else if(!byPassword) adminRole = null;

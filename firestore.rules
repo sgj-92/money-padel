@@ -111,6 +111,14 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['own', 'changedAt']));
     }
 
+    // When a player was last in the app (Shaun, 29 Nov: "see who's set up
+    // their profile"): written by that player's own phone, read by Admins only.
+    match /playerSeen/{player} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() || (isMe(player)
+        && request.resource.data.keys().hasOnly(['firstAt', 'lastAt']));
+    }
+
     // Messages (Shaun, 25 Nov: "messaging between players"; decided: a chat
     // on every game and one-to-one messages, readable ONLY by the players in
     // them -- not by Admins). A conversation lists its members by name; the
