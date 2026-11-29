@@ -103,3 +103,16 @@ Open any played game (its **Match result** sheet) and scroll to **Review**.
 Needs the latest `firestore.rules` published (the `matchReviews` and
 `matchFeedback` blocks): Firebase console → Firestore Database → Rules →
 paste the whole file → Publish.
+
+## Player setup (Admins)
+
+Admin › **Player setup** lists every player: signed in (and when last seen),
+their playing hours in words, notifications (how many phones), and whether
+they have asked for a game, with a filter for who still needs chasing
+(Not signed in / No hours / No notifications). Tap **See hours** / **Set hours**
+to open their times.
+
+"Last seen" needs the latest `firestore.rules` published (the `playerSeen`
+block: each player's own phone writes it; only Admins can read it). Until then
+a player shows as signed in once they have chosen their own code, set their
+own hours or turned on notifications.
