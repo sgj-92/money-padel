@@ -53,7 +53,11 @@ maybe('an Admin makes a code; the player taps their name, enters it, and stays s
     assert.strictEqual(acct.doc.player, 'Kaz');
     assert.strictEqual(r.writes.find((w) => w.collection === 'playerCodes').id, 'Kaz');
     assert.strictEqual(r.copied[0], `${r.code.slice(0, 4)}-${r.code.slice(4)}`, 'Copy code: the code alone');
-    assert.match(r.copied[1], new RegExp(`Hi Kaz, here's your Padel Championships code: ${r.code.slice(0, 4)}-${r.code.slice(4)}`));
+    assert.match(r.copied[1], new RegExp(`^Welcome to Padel Championships, Kaz! 🎾\n\nYour code: ${r.code.slice(0, 4)}-${r.code.slice(4)}\n`));
+    // Shaun, 29 Nov: a welcome that asks for hours and notifications, kept short.
+    assert.match(r.copied[1], /Add your playing hours/);
+    assert.match(r.copied[1], /Turn on notifications, so you hear when someone asks you to play$/);
+    assert.ok(r.copied[1].length <= 360, `short enough for WhatsApp at a glance (${r.copied[1].length})`);
     code = r.code; message = r.copied[1];
     const login = r.writes.find((w) => w.collection === 'playerLogins');
     assert.match(login.doc.email, /^p[a-z0-9]{10}@players\.sgj\.luxe$/, 'a made-up sign-in, not derived from the code');

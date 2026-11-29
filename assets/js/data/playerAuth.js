@@ -220,5 +220,9 @@ async function issuePlayerCode(name, existing){
 // What an Admin sends a player on WhatsApp.
 function playerCodeMessage(name, code){
   const site = (typeof location !== 'undefined' && location.host) ? `https://${location.host}` : '';
-  return `Hi ${name}, here's your ${CLUB.name} code: ${formatPlayerCode(code)}\n\nOpen ${site || 'the app'}, tap your name, and enter it once. You'll stay signed in on this phone. You can then change it to 6 digits of your own. Keep it to yourself.`;
+  // A welcome, and the two things to do first (Shaun, 29 Nov: "a welcome
+  // message asking players to add their hours in and set notifications ...
+  // Don't make the message too long"). The same two steps are on their
+  // Get started list once they're in.
+  return `Welcome to ${CLUB.name}, ${name}! 🎾\n\nYour code: ${formatPlayerCode(code)}\nOpen ${site || 'the app'}, tap your name and enter it once. You'll stay signed in. Keep it to yourself.\n\nThen please:\n• Add your playing hours, so others can see when you're free\n• Turn on notifications, so you hear when someone asks you to play`;
 }
