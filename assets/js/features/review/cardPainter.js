@@ -339,7 +339,9 @@
       switch (b.type) {
         case 'sub':
           y += 22; font(ctx, 26, { weight: 700, spacing: 0.06 });
-          textAt(ctx, String(b.text).toUpperCase(), P, y + 26, { color: C.goldSoft }); y += 26 + 14; break;
+          // A long heading wraps rather than running off the card.
+          wrap(ctx, String(b.text).toUpperCase(), inner).forEach((l, li) => { if(li) y += 36; textAt(ctx, l, P, y + 26, { color: C.goldSoft }); });
+          y += 26 + 14; break;
         case 'empty':
           font(ctx, 30); wrap(ctx, b.text, inner).forEach((l) => { textAt(ctx, l, P, y + 30, { color: C.dim }); y += 42; }); y += 6; break;
         case 'foot':
@@ -355,9 +357,13 @@
           });
           y += 76 + 60; break;
         }
-        case 'list':
+        case 'list': {
+          // The label column fits its widest label: a number, a bullet, or
+          // "Tier A" on the Champions card (Shaun, 1 Dec: "tiers and names
+          // are overlapping"), which no longer runs into the name.
+          font(ctx, 30);
+          const rankW = Math.max(64, Math.ceil(Math.max(0, ...b.rows.map((r) => ctx.measureText(String(r.rank || '')).width))) + 22);
           b.rows.forEach((r, i) => {
-            const rankW = 64;
             font(ctx, 30); const vw = ctx.measureText(r.value || '').width;
             // `twoLine`: the value always under the name (a head-to-head's
             // teams want the whole width).
@@ -373,6 +379,7 @@
             if (i < b.rows.length - 1) hline(ctx, P, R, y - 2, C.hair);
           });
           y += 6; break;
+        }
         case 'table': {
           const { size, widths } = columns[b.headers.join('|')];
           const xs = []; widths.reduce((x, w, i) => { xs[i] = x; return x + w; }, P);
