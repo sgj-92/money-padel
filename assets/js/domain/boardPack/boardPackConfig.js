@@ -67,6 +67,10 @@
     { id: 'race', title: 'Monthly Race', on: true, options: { tier: TIER, top: top('all'), slides: SLIDES,
       provisional: { label: 'Provisional', values: ['hide', 'show'], labels: { hide: 'Qualifiers only', show: 'Include provisional' }, default: 'hide' } } },
     { id: 'most_wins', title: 'Most wins & points', on: false, options: { top: top('3') } },
+    // Wins as a count, no points; and losses (Shaun, 1 Dec: "most wins
+    // without points and most losses").
+    { id: 'win_count', title: 'Most wins', on: true, options: { top: top('3') } },
+    { id: 'most_losses', title: 'Most losses', on: true, options: { top: top('3') } },
     { id: 'best_record', title: 'Best win % (3+ games)', on: false, options: { top: top('3') } },
     { id: 'worst_record', title: 'Highest loss % (3+ games)', on: false, options: { top: top('3') } },
     { id: 'most_games', title: 'Most games played', on: false, options: { top: top('3') } },

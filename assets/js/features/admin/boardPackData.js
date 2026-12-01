@@ -188,6 +188,20 @@ function boardPackSources(){ return {
     return { groups: info.mostWins, stats: info.stats };
   },
 
+  // Wins counted, nothing else: no points, no draws (Shaun, 1 Dec).
+  win_count(month, o){
+    const stats = computeMonthlySummaryStats(month);
+    const rows = Object.values(stats).filter(s => s.games > 0 && s.wins > 0);
+    return { groups: topNTied(rows, 'wins', BoardPack.limit(o.top), true), stats };
+  },
+
+  // The most matches lost, as Monthly Information counts them.
+  most_losses(month, o){
+    const stats = computeMonthlySummaryStats(month);
+    const rows = Object.values(stats).filter(s => s.games > 0 && s.losses > 0);
+    return { groups: topNTied(rows, 'losses', BoardPack.limit(o.top), true), stats };
+  },
+
   best_record(month, o){
     const info = monthlyInformation(month, { top: BoardPack.limit(o.top) });
     return { groups: info.highestWinPct, stats: info.stats, minGames: info.minGamesForRanked };

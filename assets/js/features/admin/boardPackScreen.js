@@ -166,6 +166,10 @@ function boardPackBlocks(){ return {
   most_wins: (d) => bpGroups(d.groups, g => { const s = d.stats[g.names[0]];
     return `${s.wins} win${s.wins===1?'':'s'}${s.draws ? ` · ${s.draws} draw${s.draws===1?'':'s'}` : ''} — ${g.value} pts`; }),
 
+  win_count: (d) => bpGroups(d.groups, g => `${g.value} win${g.value===1?'':'s'}`, 'No wins recorded.'),
+
+  most_losses: (d) => bpGroups(d.groups, g => `${g.value} loss${g.value===1?'':'es'}`, 'No losses recorded.'),
+
   best_record: (d) => bpGroups(d.groups, g => { const s = d.stats[g.names[0]];
     return `${g.value}% · ${s.wins}W ${s.draws}D ${s.losses}L`; }, `Nobody played ${d.minGames}+ games.`),
 

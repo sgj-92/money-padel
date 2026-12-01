@@ -202,6 +202,18 @@
       return { eyebrow: 'Most wins', title: 'Winning the most', groups: [{ rows }], summary: [`Most wins: ${rows[0].name} (${rows[0].value})`] };
     },
 
+    win_count: (d) => {
+      const rows = groupRows(d.groups, (g) => ({ value: plural(g.value, 'win') }));
+      if (!rows.length) return null;
+      return { eyebrow: 'Most wins', title: 'Most wins', groups: [{ rows }], summary: [`Most wins: ${rows[0].name} (${rows[0].value})`] };
+    },
+
+    most_losses: (d) => {
+      const rows = groupRows(d.groups, (g) => ({ value: plural(g.value, 'loss', 'losses') }));
+      if (!rows.length) return null;
+      return { eyebrow: 'Most losses', title: 'Most losses', groups: [{ rows }], summary: [`Most losses: ${rows[0].name} (${rows[0].value})`] };
+    },
+
     best_record: (d) => {
       const rows = groupRows(d.groups, (g) => ({ value: `${g.value}%`, sub: record(d.stats[g.names[0]]) }));
       if (!rows.length) return null;

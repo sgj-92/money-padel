@@ -63,7 +63,7 @@ maybe('the Share Deck is the Board Pack\'s selection, in the Board Pack\'s order
       withContent: boardPackDeck(boardPackDraft).slides.map((s) => s.id),
       month: document.querySelector('#bpDeckFrame .deck-cover-title').textContent,
     }));
-    assert.deepStrictEqual(r.selected, ['league', 'champions', 'results_table', 'over_80', 'lost_pct', 'power', 'kings', 'race', 'most_wins', 'rating_movers', 'tier_moves']);
+    assert.deepStrictEqual(r.selected, ['league', 'champions', 'results_table', 'over_80', 'lost_pct', 'power', 'kings', 'race', 'most_wins', 'win_count', 'most_losses', 'rating_movers', 'tier_moves']);
     // A module split by tier has a slide per tier, side by side.
     const modules = [...new Set(r.withContent.map((id) => id.split(':')[0]))];
     assert.deepStrictEqual(modules, r.selected.filter((id) => modules.includes(id)), 'slides follow the pack\'s order');
