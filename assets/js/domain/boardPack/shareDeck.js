@@ -148,7 +148,9 @@
       if (!rows.length) return null;
       return {
         eyebrow: 'Honours', title: d.final ? 'Champions of the month' : 'Leading the month', groups: [{ rows }],
-        foot: 'Champion: the Monthly Race winner in each tier',
+        foot: (d.own || []).length
+          ? `Champion: the Monthly Race winner in each tier · qualifying ${d.own.map((x) => `Tier ${x.tier} ${x.min}+`).join(', ')}${d.rule ? `, others ${d.rule}+` : ''}`
+          : 'Champion: the Monthly Race winner in each tier',
         summary: rows.map((r) => `${r.label}: ${r.name}`),
       };
     },

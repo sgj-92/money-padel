@@ -137,7 +137,8 @@ function boardPackBlocks(){ return {
       ...bpLines(d.tiers.map(t => ({ rank: `Tier ${t.tier}`, name: t.name, value: `${bpSigned(Math.round(t.score))} race pts · ${t.played} match${t.played === 1 ? '' : 'es'}` })), 'Nobody reached 5 matches.'),
       bpSub('Player of the Month'),
       ...bpLines(d.potm ? [{ rank: '🏆', name: d.potm.name, value: d.potm.title }] : [], 'Not chosen yet — voted by the club.')]
-      .concat(d.final && d.tiers.length && !d.locked ? [bpFoot('Champions not confirmed yet: League › Honours.')] : []);
+      .concat((d.own || []).length ? [bpFoot(`Qualifying: ${d.own.map(x => `Tier ${x.tier} ${x.min}+ match${x.min === 1 ? '' : 'es'}`).join(', ')}${d.rule ? `; other tiers ${d.rule}+` : ''}.`)] : [])
+      .concat(d.final && d.tiers.length && !d.locked && !(d.own || []).length ? [bpFoot('Champions not confirmed yet: League › Honours.')] : []);
   },
 
   kings: (d) => {

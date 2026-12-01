@@ -48,7 +48,12 @@
     { id: 'overview', title: 'Month overview', on: true, options: {} },
     // The month's honours (Shaun, 1 Nov): each tier's Monthly Champion and the
     // club's Player of the Month.
-    { id: 'champions', title: 'Monthly Champions & Player of the Month', on: true, options: {} },
+    // Each tier's qualifier, for this pack (Shaun, 1 Dec: "I need to be able
+    // to select number of games qualifier. Tier C barely play any games").
+    // 'rule' is the club's own (Ranking settings); the Honours are untouched.
+    { id: 'champions', title: 'Monthly Champions & Player of the Month', on: true, options: Object.fromEntries(['S', 'A', 'B', 'C'].map((t) => [`min${t}`, {
+      label: `Tier ${t}: qualify with`, values: ['rule', '1', '2', '3', '4', '5', '6', '8', '10'],
+      labels: { rule: 'The club rule', 1: '1+ match', 2: '2+ matches', 3: '3+ matches', 4: '4+ matches', 5: '5+ matches', 6: '6+ matches', 8: '8+ matches', 10: '10+ matches' }, default: 'rule' }])) },
     { id: 'results_table', title: 'Monthly results table', on: true, options: {
       sort: { label: 'Order by', values: ['points', 'games', 'difficulty'], labels: { points: 'Points', games: 'Games played', difficulty: 'Hardest games' }, default: 'points' },
       split: SPLIT, tier: TIER, top: top('all') } },

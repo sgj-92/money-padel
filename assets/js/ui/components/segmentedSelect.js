@@ -85,7 +85,15 @@ function segRowFits(row){
   const r = row.getBoundingClientRect(), p = row.parentElement && row.parentElement.getBoundingClientRect();
   if(row.scrollWidth > row.clientWidth + 1) return false;
   if(r.right > window.innerWidth + 1 || r.left < -1) return false;
-  return !p || (r.right <= p.right + 1 && r.left >= p.left - 1);
+  if(p && (r.right > p.right + 1 || r.left < p.left - 1)) return false;
+  // Inside every box it sits in, not just its own: a parent that is itself
+  // too wide let the pills run past the card's edge (Board Pack, Shaun's
+  // screenshot of 1 Dec).
+  for(let a = row.parentElement; a && a !== document.body; a = a.parentElement){
+    const b = a.getBoundingClientRect();
+    if(b.width && r.right > b.right + 1) return false;
+  }
+  return true;
 }
 
 function segUndo(select, row){

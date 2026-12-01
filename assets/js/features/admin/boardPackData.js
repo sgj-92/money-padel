@@ -141,12 +141,23 @@ function boardPackSources(){ return {
 
   // The Roll of Honour's month: each shown tier's Champion (confirmed, or as
   // the Race stands) and the confirmed Player of the Month.
-  champions(month){
+  champions(month, o){
     const c = championsFor(month);
-    const tiers = groupedTiers().filter(t => c && c[t])
-      .map(t => ({ tier: t, name: c[t].name, score: c[t].score, played: c[t].played }));
+    const rule = raceMinMatches();
+    // A tier given its own qualifier for this pack: the best Race score among
+    // those with that many matches in the tier (the Race's own table).
+    const own = groupedTiers().filter(t => o && o[`min${t}`] && o[`min${t}`] !== 'rule' && Number(o[`min${t}`]) !== rule);
+    const table = own.length ? buildMonthlyRace(month).table : [];
+    const pick = (t) => {
+      if(!own.includes(t)) return c && c[t] ? { tier: t, name: c[t].name, score: c[t].score, played: c[t].played } : null;
+      const min = Number(o[`min${t}`]);
+      const best = table.filter(r => r.tier === t && r.played >= min).sort((a, b) => b.score - a.score || b.played - a.played)[0];
+      return best ? { tier: t, name: best.playerId, score: best.score, played: best.played, min } : null;
+    };
+    const tiers = groupedTiers().map(pick).filter(Boolean);
     const potm = potmWinnerOf(month);
-    return { final: !!(c && c._final) || month < currentMonthKey(), locked: !!(c && c._locked), tiers,
+    return { final: !!(c && c._final) || month < currentMonthKey(), locked: !!(c && c._locked), tiers, rule,
+      own: own.map(t => ({ tier: t, min: Number(o[`min${t}`]) })),
       potm: potm ? { name: potm.name, title: potm.title || '' } : null };
   },
 

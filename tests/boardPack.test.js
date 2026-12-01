@@ -526,3 +526,37 @@ maybe('the Merit slide splits wins Hard, Even and Fav, which add up to W (Shaun,
     assert.ok(r.rows.some((row) => Number(row[5]) > 0), 'the month has even wins');
   } finally { await app.close(); }
 });
+
+// Shaun, 1 Dec: "For the monthly champions, I need to be able to select
+// number of games qualifier. Tier C barely play any games."
+maybe('Champions: a tier can qualify with fewer matches for the pack; the best Race score among them wins; the Honours are untouched', async () => {
+  const app = await H.open({ now: '2026-10-05T10:00:00.000Z' });
+  try {
+    const r = await app.run(() => {
+      const month = '2026-09';
+      const table = buildMonthlyRace(month).table;
+      const before = JSON.stringify(championsFor(month));
+      const item = (opts) => ({ kind: 'module', id: 'champions', options: opts });
+      const out = { rule: raceMinMatches(), tiers: {} };
+      groupedTiers().forEach((t) => {
+        const best = (min) => { const r = table.filter((x) => x.tier === t && x.played >= min).sort((a, b) => b.score - a.score || b.played - a.played)[0]; return r ? r.playerId : null; };
+        const d = boardPackModuleData(item({ [`min${t}`]: '1' }), month);
+        const row = d.tiers.find((x) => x.tier === t);
+        out.tiers[t] = { got: row ? row.name : null, want: best(1), own: d.own };
+      });
+      const plain = boardPackModuleData(item({}), month);
+      out.plain = plain.tiers.map((x) => x.name);
+      out.honours = groupedTiers().filter((t) => championsFor(month) && championsFor(month)[t]).map((t) => championsFor(month)[t].name);
+      out.untouched = JSON.stringify(championsFor(month)) === before;
+      out.foot = boardPackSheet(item({ minC: '2' }), month).blocks.filter((b) => b.type === 'foot').map((b) => b.text).join(' ');
+      return out;
+    });
+    Object.entries(r.tiers).forEach(([t, x]) => {
+      assert.strictEqual(x.got, x.want, `Tier ${t} at 1+ match`);
+      assert.deepStrictEqual(x.own, r.rule === 1 ? [] : [{ tier: t, min: 1 }]);
+    });
+    assert.deepStrictEqual(r.plain, r.honours, 'left at the club rule, the pack shows the Honours');
+    assert.ok(r.untouched, 'the Honours themselves are never changed');
+    if (r.rule !== 2) assert.match(r.foot, new RegExp(`Qualifying: Tier C 2\\+ matches; other tiers ${r.rule}\\+\\.`));
+  } finally { await app.close(); }
+});
