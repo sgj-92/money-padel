@@ -101,3 +101,16 @@
 .ag-read-list.is-warning{ color: var(--gold-bright); }
 .ag-read-list.is-note{ color: var(--text-dim); }
 .ag-read-foot{ margin-top: 6px; font-size: 11.5px; color: var(--text-dim); }
+
+/* ---- Games › When: several months, or any dates (Shaun, 7 Dec) ---- */
+.gw-body{ margin-top: 8px; }
+.gw-months{ display: flex; flex-direction: column; gap: 10px; }
+.gw-year{ display: flex; flex-direction: column; gap: 6px; }
+.gw-year-label{ font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--text-dim); }
+.gw-chips{ display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.gw-chip{ min-height: 40px; padding: 0; border-radius: 12px; border: 1px solid var(--surface-border, var(--line)); background: transparent; color: var(--text); font: 600 13px/1 var(--font-interface, inherit); }
+.gw-chip.is-on{ background: rgba(var(--gold-rgb), .2); border-color: rgba(var(--gold-rgb), .6); color: var(--gold-bright); }
+.gw-range{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gw-field{ display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 11.5px; color: var(--text-dim); }
+.gw-field input{ width: 100%; min-width: 0; box-sizing: border-box; -webkit-appearance: none; appearance: none; font-size: 16px; }
+.gp-picture-btn{ display: inline-flex; align-items: center; gap: 8px; }

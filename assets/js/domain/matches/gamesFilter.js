@@ -38,7 +38,10 @@
   //
   //   matches     the approved games to choose from
   //   filters     { month: 'YYYY-MM' | 'all', type: 'all' | 'cat:…' | 'match:…',
-  //                 playerIds: [canonical ids] }
+  //                 playerIds: [canonical ids],
+  //                 months?: ['YYYY-MM' calendar months], from?/to?: 'YYYY-MM-DD' }
+  //                 (Shaun, 7 Dec: several months at once, or any dates;
+  //                 a range wins over months, months over the period)
   //   deps        { gameTypeOf(m) -> {matchup, category} | null, toId(name) -> id,
   //                 GameType?, PlayerFilter? }
   //
@@ -54,7 +57,15 @@
     let type = f.type || 'all';
 
     let games = (matches || []).slice();
-    if (month !== 'all') {
+    const months = Array.isArray(f.months) ? f.months : [];
+    if (f.from || f.to) {
+      games = games.filter((m) => (!f.from || m.date >= f.from) && (!f.to || m.date <= f.to));
+    } else if (months.length) {
+      const pick = new Set(months);
+      // Calendar months, whatever the club's period (Period.calendar).
+      const period = typeof Period !== 'undefined' ? Period : require('../../config/period.js');
+      games = games.filter((m) => pick.has(period.calendar.of(m.date)));
+    } else if (month !== 'all') {
       const period = typeof Period !== 'undefined' ? Period : require('../../config/period.js');
       games = games.filter((m) => period.of(m.date) === month);
     }

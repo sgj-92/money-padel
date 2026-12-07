@@ -74,7 +74,7 @@ function rotationPairLine(m){
 // player in the session.
 function rotationSessionsShown(){
   const chosen = (typeof gamesPlayerLabels === 'function' ? gamesPlayerLabels() : []).map(n => n.toLowerCase());
-  return rotationSessions().filter(s => (gamesMonth === 'all' || Period.of(s.date) === gamesMonth)
+  return rotationSessions().filter(s => (typeof gamesDateInScope === 'function' ? gamesDateInScope(s.date) : (gamesMonth === 'all' || Period.of(s.date) === gamesMonth))
     && chosen.every(c => rotationPlayers(s).some(p => p.toLowerCase() === c)));
 }
 

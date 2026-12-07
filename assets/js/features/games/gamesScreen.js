@@ -45,7 +45,96 @@ function gamesTypeLabel(typeOptions){
 }
 
 function gamesMonthText(){
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  if(gamesWhenMode === 'months' && gamesMonths.length){
+    const ms = gamesMonths.slice().sort();
+    if(ms.length === 1) return Period.calendar.label(ms[0]);
+    const years = [...new Set(ms.map(m => m.split('-')[0]))];
+    const one = (m, withYear) => `${MON[Number(m.split('-')[1]) - 1]}${withYear ? ` ${m.split('-')[0]}` : ''}`;
+    if(years.length === 1){
+      const names = ms.map(m => one(m, false));
+      return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]} ${years[0]}`;
+    }
+    return ms.map(m => one(m, true)).join(', ');
+  }
+  if(gamesWhenMode === 'range' && (gamesFrom || gamesTo)){
+    const day = (iso) => { const [y, m, d] = iso.split('-'); return { y, text: `${Number(d)} ${MON[Number(m) - 1]}` }; };
+    if(gamesFrom && gamesTo){
+      const a = day(gamesFrom), b = day(gamesTo);
+      return a.y === b.y ? `${a.text} – ${b.text} ${b.y}` : `${a.text} ${a.y} – ${b.text} ${b.y}`;
+    }
+    const one = day(gamesFrom || gamesTo);
+    return `${gamesFrom ? 'From' : 'Up to'} ${one.text} ${one.y}`;
+  }
   return gamesMonth === 'all' ? 'All time' : monthLabel(gamesMonth);
+}
+
+// Whether a date is inside the Games "When" filter, for lists the domain
+// filter does not draw (rotation sessions).
+function gamesDateInScope(date){
+  if(gamesWhenMode === 'range' && (gamesFrom || gamesTo)) return (!gamesFrom || date >= gamesFrom) && (!gamesTo || date <= gamesTo);
+  if(gamesWhenMode === 'months' && gamesMonths.length) return gamesMonths.includes(Period.calendar.of(date));
+  return gamesMonth === 'all' || Period.of(date) === gamesMonth;
+}
+
+// The calendar months there are games in, newest first, for the month chips.
+function gamesAvailableMonths(){
+  const set = new Set(getDisplayMatches().filter(m => m._status === 'approved' && m.date).map(m => Period.calendar.of(m.date)));
+  return [...set].sort().reverse();
+}
+
+// The When control: one period (as before), several months, or any dates.
+function gamesWhenHtml(){
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const mode = gamesWhenMode;
+  let body = '';
+  if(mode === 'period') body = `<select id="gamesMonthSelect" class="fg-select" aria-label="${escapeHtml(Period.Noun || 'Month')}"></select>`;
+  else if(mode === 'months'){
+    const byYear = {};
+    gamesAvailableMonths().forEach(m => { (byYear[m.split('-')[0]] = byYear[m.split('-')[0]] || []).push(m); });
+    body = `<div class="gw-months">${Object.keys(byYear).sort().reverse().map(y => `<div class="gw-year"><span class="gw-year-label">${y}</span>
+      <div class="gw-chips">${byYear[y].slice().sort().map(m => `<button type="button" class="gw-chip${gamesMonths.includes(m) ? ' is-on' : ''}" data-gw-month="${m}" aria-pressed="${gamesMonths.includes(m)}">${MON[Number(m.split('-')[1]) - 1]}</button>`).join('')}</div></div>`).join('')}
+      ${gamesMonths.length ? `<button type="button" class="gp-clear-all" id="gwMonthsClear">Clear</button>` : '<div class="section-sub" style="margin:2px 0 0; font-size:10.5px;">Tick as many as you like.</div>'}</div>`;
+  } else {
+    body = `<div class="gw-range">
+      <label class="gw-field"><span>From</span><input type="date" id="gwFrom" class="fg-select" value="${escapeHtml(gamesFrom)}"${gamesTo ? ` max="${escapeHtml(gamesTo)}"` : ''}></label>
+      <label class="gw-field"><span>To</span><input type="date" id="gwTo" class="fg-select" value="${escapeHtml(gamesTo)}"${gamesFrom ? ` min="${escapeHtml(gamesFrom)}"` : ''}></label>
+    </div>`;
+  }
+  return `<div class="fg-row"><label class="fg-label" for="gwMode">When</label>
+    <select id="gwMode" class="fg-select gw-mode" aria-label="When">
+      <option value="period"${mode === 'period' ? ' selected' : ''}>One ${escapeHtml((Period.noun || 'month'))}</option>
+      <option value="months"${mode === 'months' ? ' selected' : ''}>Calendar</option>
+      <option value="range"${mode === 'range' ? ' selected' : ''}>Dates</option>
+    </select>
+    <div class="gw-body">${body}</div>
+  </div>`;
+}
+
+function wireGamesWhen(){
+  const mode = document.getElementById('gwMode');
+  if(mode) mode.onchange = () => {
+    gamesWhenMode = mode.value;
+    // Starting points that show something: this month, or the last 30 days.
+    if(gamesWhenMode === 'months' && !gamesMonths.length){ const a = gamesAvailableMonths(); if(a.length) gamesMonths = [a[0]]; }
+    if(gamesWhenMode === 'range' && !gamesFrom && !gamesTo){
+      gamesTo = localIsoToday();
+      const f = new Date(Date.parse(gamesTo + 'T12:00:00Z') - 30 * 86400000); gamesFrom = f.toISOString().slice(0, 10);
+    }
+    renderGamesTab();
+  };
+  document.querySelectorAll('[data-gw-month]').forEach(b => {
+    b.onclick = () => {
+      const m = b.dataset.gwMonth;
+      gamesMonths = gamesMonths.includes(m) ? gamesMonths.filter(x => x !== m) : gamesMonths.concat([m]);
+      renderGamesTab();
+    };
+  });
+  const clear = document.getElementById('gwMonthsClear');
+  if(clear) clear.onclick = () => { gamesMonths = []; renderGamesTab(); };
+  const from = document.getElementById('gwFrom'), to = document.getElementById('gwTo');
+  if(from) from.onchange = () => { gamesFrom = from.value; if(gamesTo && gamesFrom > gamesTo) gamesTo = gamesFrom; renderGamesTab(); };
+  if(to) to.onchange = () => { gamesTo = to.value; if(gamesFrom && gamesTo < gamesFrom) gamesFrom = gamesTo; renderGamesTab(); };
 }
 
 function gamesFilterSummary(typeOptions){
@@ -108,14 +197,24 @@ function gamesGroupRecordHtml(records, typeOptions){
 }
 
 // A picture of the breakdown and the games behind it, to share (14 Nov).
+// Shaun, 7 Dec: "share a full picture of the games played with that filter
+// on" -- with or without players chosen, every game the filters show.
 function gamesPictureButtonHtml(vm){
-  if(!vm || !vm.records || !vm.records.length || !vm.games.length) return '';
-  return `<div class="gp-picture-row"><button type="button" class="preset-btn" id="gamesPicture">Share picture</button>
-    <span class="section-sub" id="gamesPictureMsg" role="status"></span></div>`;
+  if(!vm || !vm.games || !vm.games.length) return '';
+  const pages = Math.ceil(vm.games.length / GAMES_PICTURE_MAX);
+  return `<div class="gp-picture-row"><button type="button" class="preset-btn gp-picture-btn" id="gamesPicture">${GAMES_PICTURE_ICON}<span>Share ${pages > 1 ? `${pages} pictures` : 'picture'}</span></button>
+    <span class="section-sub" id="gamesPictureMsg" role="status">${vm.games.length} game${vm.games.length === 1 ? '' : 's'}${pages > 1 ? `, ${GAMES_PICTURE_MAX} to a picture` : ''}</span></div>`;
 }
+const GAMES_PICTURE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 
+// A phone can only hold a picture so tall: 60 games to a picture, and as
+// many pictures as the list needs (page 1 newest).
 const GAMES_PICTURE_MAX = 60;
-function gamesPictureView(vm){
+function gamesPicturePages(vm){
+  const n = Math.max(1, Math.ceil(vm.games.length / GAMES_PICTURE_MAX));
+  return Array.from({ length: n }, (_, i) => gamesPictureView(vm, i, n));
+}
+function gamesPictureView(vm, page, pages){
   const shortDate = (date) => {
     const [y, m, d] = date.split('-');
     return `${Number(d)} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m) - 1]}${Number(y) !== new Date().getFullYear() ? ` ${y}` : ''}`;
@@ -123,14 +222,19 @@ function gamesPictureView(vm){
   const focus = vm.records.length === 1 ? vm.records[0].name : null;
   const word = { win: 'Won', draw: 'Drew', loss: 'Lost' };
   const names = vm.records.map(r => r.name);
+  const p = page || 0, of = pages || 1;
+  const draws = vm.games.filter(m => m.isDraw).length;
   return {
-    title: focus ? `${focus}'s games` : `Games with ${PlayerFilter.summary(names)}`,
+    title: focus ? `${focus}'s games` : names.length ? `Games with ${PlayerFilter.summary(names)}` : 'Games played',
     month: gamesMonthText(),
-    context: [gamesType === 'all' ? 'All game types' : gamesTypeLabel(vm.typeOptions), gamesMonthText()].join(' · '),
-    players: vm.records.map(r => ({ name: r.name, p: r.rec.played, w: r.rec.wins, d: r.rec.draws, l: r.rec.losses, pct: r.rec.played ? `${r.rec.winpct}%` : '–' })),
-    // A phone can only hold a picture so tall: the newest 60, and how many more.
-    more: Math.max(0, vm.games.length - GAMES_PICTURE_MAX),
-    rows: vm.games.slice(0, GAMES_PICTURE_MAX).map(m => {
+    context: [gamesType === 'all' ? 'All game types' : gamesTypeLabel(vm.typeOptions), gamesMonthText()].concat(of > 1 ? [`${p + 1} of ${of}`] : []).join(' · '),
+    // With no players chosen, the count instead of a table.
+    summary: names.length ? '' : `${vm.games.length} game${vm.games.length === 1 ? '' : 's'}${draws ? ` · ${draws} draw${draws === 1 ? '' : 's'}` : ''}`,
+    // The players' figures once, on the first picture.
+    players: p === 0 ? vm.records.map(r => ({ name: r.name, p: r.rec.played, w: r.rec.wins, d: r.rec.draws, l: r.rec.losses, pct: r.rec.played ? `${r.rec.winpct}%` : '–' })) : [],
+    more: 0,
+    moreText: p < of - 1 ? `Continued in picture ${p + 2} of ${of}` : '',
+    rows: vm.games.slice(p * GAMES_PICTURE_MAX, (p + 1) * GAMES_PICTURE_MAX).map(m => {
       const o = focus ? MatchOutcome.outcomeFor(m, focus) : null;
       return { date: shortDate(m.date), teams: MatchOutcome.describe(m, { perspective: focus || undefined }),
         score: (m.sets || []).map(s => s.join('-')).join(' ') + MatchNote.mark(MatchNote.forMatch(matchNotesState, m.id)),
@@ -147,10 +251,14 @@ function wireGamesPicture(vm){
     btn.disabled = true;
     try {
       const brand = await CardPainter.loadImage(CLUB.logo);
-      const cv = CardPainter.gamesRecord(gamesPictureView(vm), { brand });
+      const views = gamesPicturePages(vm);
       const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const file = await CardPainter.toFile(cv, `${CLUB.fileSlug}-games-${slug(vm.records.map(r => r.name).join('-'))}.png`);
-      const outcome = await CardPainter.share([file], { title: `${CLUB.name} — ${gamesPictureView(vm).title}` });
+      const base = `${CLUB.fileSlug}-games-${slug([vm.records.map(r => r.name).join('-'), gamesMonthText()].filter(Boolean).join('-'))}`;
+      const files = [];
+      for(let i = 0; i < views.length; i++){
+        files.push(await CardPainter.toFile(CardPainter.gamesRecord(views[i], { brand }), `${base}${views.length > 1 ? `-${i + 1}` : ''}.png`));
+      }
+      const outcome = await CardPainter.share(files, { title: `${CLUB.name} — ${views[0].title}` });
       msg(outcome === 'shared' ? 'Picture shared.' : outcome === 'saved' ? 'Picture saved — post it from your photos.' : outcome === 'ready' ? 'Picture ready: tap Share picture again.' : '');
     } catch(e){ msg('Could not make the picture.'); }
     btn.disabled = false;
@@ -273,9 +381,7 @@ function renderGamesTab(){
     { summary: gamesFilterSummary(gamesTypeOptions) });
   if(gamesFiltersOpen){
     html += `<div id="gamesFiltersToggleBody"><div class="fg-controls">
-      <div class="fg-row"><label class="fg-label">Month</label>
-        <select id="gamesMonthSelect" class="fg-select"></select>
-      </div>
+      ${gamesWhenHtml()}
       <div class="fg-row">
         <div class="gp-head">
           <label class="fg-label" style="margin:0;">Players in match</label>
@@ -613,6 +719,7 @@ or a team per line with 🏆 and the sets"></textarea>
     });
   }
 
+  wireGamesWhen();
   const gamesMonthSelect = document.getElementById('gamesMonthSelect');
   if(gamesMonthSelect){
     populateMonthSelect(gamesMonthSelect, gamesMonth);

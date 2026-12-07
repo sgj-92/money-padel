@@ -260,6 +260,10 @@ function renderClub(){
     }
   }
 
+  // Every game the club has played, with the Games filters (Shaun, 7 Dec:
+  // "Club should be able to access the games played section too").
+  if(canSeeTab('games')) html += mpSectionHeadHtml({ title: 'More' }) + `<div class="shell-list">${mpListRowHtml({ label: 'Played games & results', data: { play: 'results' } })}</div>`;
+
   // The screens these replace, kept until the new lists are accepted.
   const previous = [];
   if(canAgreed) previous.push({ label: 'Upcoming, as before', data: { play: 'upcoming' } });

@@ -1073,6 +1073,13 @@ function wireMeaningfulMonthNote(choiceId, choose){
 // rankings default silently became the Games default too, so Games opened on
 // August rather than All time.
 let gamesMonth = 'all';
+// Beyond one period (Shaun, 7 Dec: "Allow for a custom date range and to be
+// able to select more than one month at a time"): 'period' uses gamesMonth;
+// 'months' any calendar months ticked; 'range' from and to (inclusive).
+let gamesWhenMode = 'period';
+let gamesMonths = [];
+let gamesFrom = '';
+let gamesTo = '';
 // Tier composition of the four players on the day: 'all', 'cat:ALL_A',
 // 'match:AB vs BB', and so on. Layers with Month and Player rather than
 // replacing either.

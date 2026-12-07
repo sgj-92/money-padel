@@ -939,8 +939,10 @@
   // over the filtered games, then the games themselves.
   function gamesRecord(v, o = {}) {
     const P = 64, inner = W - 2 * P, RH = 76;
-    const tableH = 64 + v.players.length * RH;
-    const h = P + 56 + 40 + 76 + 10 + 50 + 30 + tableH + 40 + (v.rows.length * 124 + 24) + (v.more ? 70 : 0) + P;
+    // No players chosen (Shaun, 7 Dec): no table, the count instead.
+    const tableH = v.players.length ? 64 + v.players.length * RH : 0;
+    const sumH = v.summary ? 56 : 0;
+    const h = P + 56 + 40 + 76 + 10 + 50 + 30 + sumH + (tableH ? tableH + 40 : 0) + (v.rows.length * 124 + 24) + (v.more || v.moreText ? 70 : 0) + P;
     const cv = canvas(W, h);
     const ctx = cv.getContext('2d');
     background(ctx, W, h);
@@ -948,6 +950,8 @@
     brand(ctx, o.brand, v.month, P, y, 56, W - P); y += 56 + 40;
     font(ctx, 62, { serif: true }); textAt(ctx, fit(ctx, v.title, inner), P, y + 56, { color: C.text }); y += 76 + 10;
     font(ctx, 32); textAt(ctx, fit(ctx, v.context, inner), P, y + 34, { color: C.soft }); y += 50 + 30;
+    if (v.summary) { font(ctx, 40, { weight: 700 }); textAt(ctx, fit(ctx, v.summary, inner), P, y + 36, { color: C.bright }); y += sumH; }
+    if (tableH) {
     card(ctx, P, y, inner, tableH);
     ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.03)'; roundRect(ctx, P, y, inner, 64, 28); ctx.fill(); ctx.restore();
     const cols = [{ k: 'name', x: P + 36, align: 'left' }, { k: 'p', x: P + 430 }, { k: 'w', x: P + 530, tone: 'win' }, { k: 'd', x: P + 630, tone: 'draw' }, { k: 'l', x: P + 730, tone: 'loss' }, { k: 'pct', x: P + inner - 36, align: 'right' }];
@@ -963,8 +967,10 @@
       });
     });
     y += tableH + 40;
+    }
     y += rowsCard(ctx, v.rows, P, y, inner);
     if (v.more) { font(ctx, 30); textAt(ctx, `+ ${v.more} earlier game${v.more === 1 ? '' : 's'} (the player figures above count them all)`, W / 2, y + 50, { color: C.dim, align: 'center' }); }
+    else if (v.moreText) { font(ctx, 30); textAt(ctx, v.moreText, W / 2, y + 50, { color: C.dim, align: 'center' }); }
     return cv;
   }
 

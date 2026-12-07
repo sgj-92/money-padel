@@ -15,7 +15,10 @@
 
 // The Games screen's own filter state, as the filter object the domain reads.
 function gamesFilterState(){
-  return { month: gamesMonth, type: gamesType, playerIds: gamesPlayerIds.slice() };
+  const f = { month: gamesMonth, type: gamesType, playerIds: gamesPlayerIds.slice() };
+  if(gamesWhenMode === 'months' && gamesMonths.length){ f.month = 'all'; f.months = gamesMonths.slice(); }
+  if(gamesWhenMode === 'range' && (gamesFrom || gamesTo)){ f.month = 'all'; f.from = gamesFrom; f.to = gamesTo; }
+  return f;
 }
 
 // Everything a Games list needs, for `filters` (default: the Games screen's

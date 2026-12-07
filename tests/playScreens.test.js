@@ -114,7 +114,8 @@ maybe('Club: four counters that filter, every open fixture once, and the booking
       gameRequestsState.push(legacy);
       renderClub();
       out.reviewPlayer = box().textContent.includes('Court bookings to record');
-      out.previous = [...box().querySelectorAll('[data-play]:not([data-play="addresult"])')].map((b) => b.textContent.trim());
+      out.previous = [...box().querySelectorAll('[data-play]:not([data-play="addresult"]):not([data-play="results"])')].map((b) => b.textContent.trim());
+      out.results = !!box().querySelector('[data-play="results"]');
       isUnlocked = true; renderClub();
       out.reviewAdmin = box().textContent.includes('Court bookings to record')
         && !!box().querySelector('.fx-book-set[data-fixture-id="fxLegacy"][data-booked="true"]');
@@ -127,6 +128,7 @@ maybe('Club: four counters that filter, every open fixture once, and the booking
     assert.strictEqual(r.reviewPlayer, false, 'not for a player');
     assert.strictEqual(r.reviewAdmin, true, 'an admin answers unrecorded bookings from Club, as from Upcoming');
     assert.deepStrictEqual(r.previous, ['Upcoming, as before', 'Requests, as before'], 'the old screens stay reachable until accepted');
+    assert.ok(r.results, 'Club › More › Played games & results (Shaun, 7 Dec)');
   } finally { await app.close(); }
 });
 
