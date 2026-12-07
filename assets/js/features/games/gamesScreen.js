@@ -100,15 +100,28 @@ function gamesWhenHtml(){
       <div class="gw-chips">${byYear[y].slice().sort().map(m => `<button type="button" class="gw-chip${gamesMonths.includes(m) ? ' is-on' : ''}" data-gw-month="${m}" aria-pressed="${gamesMonths.includes(m)}">${MON[Number(m.split('-')[1]) - 1]}</button>`).join('')}</div></div>`).join('')}
       ${gamesMonths.length ? `<button type="button" class="gp-clear-all" id="gwMonthsClear">Clear</button>` : '<div class="section-sub" style="margin:2px 0 0; font-size:10.5px;">Tick as many as you like.</div>'}</div>`;
   } else {
+    // The boxes always say the dates in view (Shaun, 7 Dec: "when June is
+    // selected, the boxes should say 1st June to 30th June. Then if the dates
+    // are changed, it should switch to 'Custom Dates'").
+    const [from, to] = gamesShownDates();
     body = `<div class="gw-range">
-      <label class="gw-field"><span>From</span><input type="date" id="gwFrom" class="fg-select" value="${escapeHtml(gamesFrom)}"${gamesTo ? ` max="${escapeHtml(gamesTo)}"` : ''}></label>
-      <label class="gw-field"><span>To</span><input type="date" id="gwTo" class="fg-select" value="${escapeHtml(gamesTo)}"${gamesFrom ? ` min="${escapeHtml(gamesFrom)}"` : ''}></label>
+      <label class="gw-field"><span>From</span><input type="date" id="gwFrom" class="fg-select" value="${escapeHtml(from)}"${to ? ` max="${escapeHtml(to)}"` : ''}></label>
+      <label class="gw-field"><span>To</span><input type="date" id="gwTo" class="fg-select" value="${escapeHtml(to)}"${from ? ` min="${escapeHtml(from)}"` : ''}></label>
     </div>`;
   }
   return `<div class="fg-row"><label class="fg-label" for="gamesMonthSelect">When</label>
     <select id="gamesMonthSelect" class="fg-select" data-native="1" aria-label="When"></select>
     ${body ? `<div class="gw-body">${body}</div>` : ''}
   </div>`;
+}
+
+// The From and To the When filter stands for: a period's first and last day,
+// All time's first game to today, or the custom dates themselves.
+function gamesShownDates(){
+  if(gamesWhenMode === 'range') return [gamesFrom, gamesTo];
+  if(gamesMonth !== 'all') return [Period.start(gamesMonth), Period.end(gamesMonth)];
+  const dates = getDisplayMatches().filter(m => m._status === 'approved' && m.date).map(m => m.date).sort();
+  return [dates[0] || '', localIsoToday()];
 }
 
 function wireGamesWhen(){
@@ -118,14 +131,21 @@ function wireGamesWhen(){
   [[GAMES_WHEN_MONTHS, 'Choose from calendar…'], [GAMES_WHEN_RANGE, 'Custom dates…']].forEach(([v, t]) => {
     const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o);
   });
-  sel.value = gamesWhenMode === 'months' ? GAMES_WHEN_MONTHS : gamesWhenMode === 'range' ? GAMES_WHEN_RANGE : gamesMonth;
+  // Marked on the options themselves too: iPhone Safari showed the period
+  // (built "selected") above Custom dates (Shaun's screenshot, 7 Dec).
+  const want = gamesWhenMode === 'months' ? GAMES_WHEN_MONTHS : gamesWhenMode === 'range' ? GAMES_WHEN_RANGE : gamesMonth;
+  [...sel.options].forEach(o => { o.defaultSelected = o.selected = o.value === want; });
+  sel.value = want;
   sel.onchange = () => {
     const v = sel.value;
+    const shown = gamesWhenMode === 'months' ? null : gamesShownDates();
     gamesWhenMode = v === GAMES_WHEN_MONTHS ? 'months' : v === GAMES_WHEN_RANGE ? 'range' : 'period';
     if(gamesWhenMode === 'period') gamesMonth = v;
     // Starting points that show something: this month, or the last 30 days.
     if(gamesWhenMode === 'months' && !gamesMonths.length){ const a = gamesAvailableMonths(); if(a.length) gamesMonths = [a[0]]; }
-    if(gamesWhenMode === 'range' && !gamesFrom && !gamesTo){
+    // Custom dates start from the dates that were showing (else the last 30 days).
+    if(gamesWhenMode === 'range' && shown && shown[0]){ gamesFrom = shown[0]; gamesTo = shown[1]; }
+    else if(gamesWhenMode === 'range' && !gamesFrom && !gamesTo){
       gamesTo = localIsoToday();
       const f = new Date(Date.parse(gamesTo + 'T12:00:00Z') - 30 * 86400000); gamesFrom = f.toISOString().slice(0, 10);
     }
@@ -140,9 +160,11 @@ function wireGamesWhen(){
   });
   const clear = document.getElementById('gwMonthsClear');
   if(clear) clear.onclick = () => { gamesMonths = []; renderGamesTab(); };
+  // Changing either date makes it Custom dates, from what the boxes showed.
   const from = document.getElementById('gwFrom'), to = document.getElementById('gwTo');
-  if(from) from.onchange = () => { gamesFrom = from.value; if(gamesTo && gamesFrom > gamesTo) gamesTo = gamesFrom; renderGamesTab(); };
-  if(to) to.onchange = () => { gamesTo = to.value; if(gamesFrom && gamesTo < gamesFrom) gamesFrom = gamesTo; renderGamesTab(); };
+  const toCustom = () => { const [f, t] = gamesShownDates(); gamesFrom = f; gamesTo = t; gamesWhenMode = 'range'; };
+  if(from) from.onchange = () => { toCustom(); gamesFrom = from.value; if(gamesTo && gamesFrom > gamesTo) gamesTo = gamesFrom; renderGamesTab(); };
+  if(to) to.onchange = () => { toCustom(); gamesTo = to.value; if(gamesFrom && gamesTo < gamesFrom) gamesFrom = gamesTo; renderGamesTab(); };
 }
 
 function gamesFilterSummary(typeOptions){

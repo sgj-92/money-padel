@@ -97,3 +97,31 @@ maybe('Club has Played games & results; a long list shares as several pictures, 
     assert.ok(r.size[0] * r.size[1] < 16.7e6, 'each fits what an iPhone can draw');
   } finally { await app.close(); }
 });
+
+maybe('the From and To boxes say the dates in view; changing one makes it Custom dates (Shaun, 7 Dec)', async () => {
+  const app = await H.open({ now: '2026-12-07T10:00:00.000Z', viewport: { width: 390, height: 844 } });
+  try {
+    const r = await app.run(() => {
+      document.querySelector('#tabrow .tab-btn[data-tab="games"]').click();
+      gamesFiltersOpen = true; renderGamesTab();
+      const sel = () => document.getElementById('gamesMonthSelect');
+      const boxes = () => [document.getElementById('gwFrom').value, document.getElementById('gwTo').value];
+      const shown = () => sel().options[sel().selectedIndex].textContent;
+      const all = boxes();
+      sel().value = '2026-09'; sel().dispatchEvent(new Event('change'));
+      const sep = { boxes: boxes(), shown: shown() };
+      const to = document.getElementById('gwTo'); to.value = '2026-09-15'; to.dispatchEvent(new Event('change'));
+      const custom = { boxes: boxes(), shown: shown(), selectedAttr: [...sel().options].filter((o) => o.hasAttribute('selected')).map((o) => o.value), n: getFilteredGamesViewModel().games.length,
+        want: getDisplayMatches().filter((m) => m._status === 'approved' && m.date >= '2026-09-01' && m.date <= '2026-09-15').length };
+      sel().value = '2026-08'; sel().dispatchEvent(new Event('change'));
+      return { all, first: getDisplayMatches().filter((m) => m._status === 'approved').map((m) => m.date).sort()[0], sep, custom, aug: { boxes: boxes(), shown: shown() } };
+    });
+    assert.deepStrictEqual(r.all, [r.first, '2026-12-07'], 'All time: the first game to today');
+    assert.deepStrictEqual(r.sep, { boxes: ['2026-09-01', '2026-09-30'], shown: 'September 2026' });
+    assert.deepStrictEqual(r.custom.boxes, ['2026-09-01', '2026-09-15']);
+    assert.strictEqual(r.custom.shown, 'Custom dates…');
+    assert.deepStrictEqual(r.custom.selectedAttr, ['__range'], 'only Custom dates is marked selected');
+    assert.strictEqual(r.custom.n, r.custom.want);
+    assert.deepStrictEqual(r.aug, { boxes: ['2026-08-01', '2026-08-31'], shown: 'August 2026' }, 'picking a month again puts its dates back');
+  } finally { await app.close(); }
+});

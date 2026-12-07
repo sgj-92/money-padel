@@ -501,6 +501,97 @@ async function setPlayerStatus(playerId, to){
   }
 }
 
+// ---- Players not yet live (Shaun, 7 Dec: "I need to be able to amend players
+// that aren't yet live. I got a tier wrong and need to delete a player whose
+// name was incorrect and already added with the right spelling.") They are
+// only a name and a starting tier (tagOverridesState) until their first
+// approved result, so changing or removing one touches no rating.
+let waitingOpen = {};
+let waitingRemoveArmed = null;
+let waitingNote = '';
+
+// What still names them: a result waiting for approval, or an open game.
+function waitingPlayerUses(name){
+  const same = (x) => String(x || '').trim().toLowerCase() === name.toLowerCase();
+  const pending = extraMatchesState.filter(m => m.status === 'pending' && !deletedIdsState.includes(m.id)
+    && [...(m.winners || []), ...(m.losers || [])].some(same)).length;
+  const games = gameRequestsState.filter(r => FixtureFlow.isOpen(r) && (r.players || []).some(same)).length;
+  return { pending, games };
+}
+
+function waitingPlayerRowHtml(n){
+  const t = tagOverridesState[n] || {};
+  const open = !!waitingOpen[n];
+  const armed = waitingRemoveArmed === n;
+  const uses = open ? waitingPlayerUses(n) : null;
+  return `<div class="ptag-row${open ? ' is-open' : ''}" data-waiting-row="${escapeHtml(n)}">
+    <button type="button" class="ptag-summary" data-waiting-toggle="${escapeHtml(n)}" aria-expanded="${open}">
+      <span style="min-width:0;"><span class="ptag-name">${escapeHtml(n)}</span>
+        <span class="ptag-meta">Starts in Tier ${escapeHtml(t.tier)} · rated from their first approved result</span></span>
+      <span class="ptag-right"><span class="ptag-chev" aria-hidden="true">▾</span></span>
+    </button>
+    ${open ? `<div class="ptag-controls">
+      <select class="fg-select waiting-tier" data-name="${escapeHtml(n)}" aria-label="Starting tier for ${escapeHtml(n)}">
+        ${['S','A','B','C'].map(x => `<option value="${x}"${x === t.tier ? ' selected' : ''}>Starts in Tier ${x}</option>`).join('')}
+      </select>
+    </div>
+    <div class="ptag-rename">
+      <label class="fg-label" for="waitingName-${escapeAttrId(n)}">Name</label>
+      <input class="fg-select waiting-name" id="waitingName-${escapeAttrId(n)}" data-name="${escapeHtml(n)}" value="${escapeHtml(n)}">
+      <button type="button" class="preset-btn waiting-rename" data-name="${escapeHtml(n)}">Save name</button>
+    </div>
+    <div class="waiting-remove">
+      ${armed ? `<div class="ptag-rename-confirm">
+          <div>Remove <b>${escapeHtml(n)}</b>? They haven't played, so no rating or result changes.${uses.games ? ` They are in ${uses.games} open game${uses.games === 1 ? '' : 's'}, which keep the name.` : ''}</div>
+          <div class="cc-meta-row">
+            <button type="button" class="preset-btn waiting-remove-go" data-name="${escapeHtml(n)}">Remove ${escapeHtml(n)}</button>
+            <button type="button" class="preset-btn waiting-remove-no">Keep</button>
+          </div></div>`
+        : uses.pending ? `<div class="section-sub">${escapeHtml(n)} is in ${uses.pending} result${uses.pending === 1 ? '' : 's'} waiting for approval. Fix or reject ${uses.pending === 1 ? 'it' : 'them'} first, or rename instead.</div>`
+        : `<button type="button" class="preset-btn waiting-remove-ask" data-name="${escapeHtml(n)}">Remove player…</button>`}
+    </div>` : ''}
+  </div>`;
+}
+
+function wireWaitingPlayers(box){
+  const redraw = () => renderPlayerTagsList();
+  const save = async (next, said) => {
+    const before = tagOverridesState;
+    tagOverridesState = next;
+    if(!await saveTagOverrides(next)){ tagOverridesState = before; waitingNote = 'Save failed — try again.'; redraw(); return false; }
+    waitingNote = said;
+    dataChanged({ redraw });
+    return true;
+  };
+  box.querySelectorAll('[data-waiting-toggle]').forEach(b => { b.onclick = () => { const n = b.dataset.waitingToggle; waitingOpen[n] = !waitingOpen[n]; waitingRemoveArmed = null; redraw(); }; });
+  box.querySelectorAll('.waiting-tier').forEach(sel => { sel.onchange = () => {
+    const n = sel.dataset.name;
+    save({ ...tagOverridesState, [n]: { ...tagOverridesState[n], tier: sel.value } }, `${n} now starts in Tier ${sel.value}.`);
+  }; });
+  box.querySelectorAll('.waiting-rename').forEach(b => { b.onclick = () => {
+    const from = b.dataset.name;
+    const to = (box.querySelector(`.waiting-name[data-name="${CSS.escape(from)}"]`) || {}).value.trim();
+    if(!to || to === from){ waitingNote = to ? 'That is already their name.' : 'Enter a name.'; redraw(); return; }
+    const taken = PLAYERS.some(p => p.name.toLowerCase() === to.toLowerCase())
+      || awaitingFirstGame().some(x => x !== from && x.toLowerCase() === to.toLowerCase());
+    if(taken){ waitingNote = `${to} already exists. Remove ${from} instead.`; redraw(); return; }
+    const next = { ...tagOverridesState, [to]: tagOverridesState[from] };
+    delete next[from];
+    waitingOpen = { [to]: true };
+    save(next, `${from} is now ${to}.`);
+  }; });
+  box.querySelectorAll('.waiting-remove-ask').forEach(b => { b.onclick = () => { waitingRemoveArmed = b.dataset.name; redraw(); }; });
+  box.querySelectorAll('.waiting-remove-no').forEach(b => { b.onclick = () => { waitingRemoveArmed = null; redraw(); }; });
+  box.querySelectorAll('.waiting-remove-go').forEach(b => { b.onclick = () => {
+    const n = b.dataset.name;
+    if(waitingRemoveArmed !== n || waitingPlayerUses(n).pending) return;
+    const next = { ...tagOverridesState };
+    delete next[n];
+    waitingRemoveArmed = null; delete waitingOpen[n];
+    save(next, `${n} removed.`);
+  }; });
+}
+
 function renderPlayerTagsList(){
   const box = document.getElementById('playerTagsList');
   if(!box) return;
@@ -511,8 +602,8 @@ function renderPlayerTagsList(){
     .filter(g => g.rows.length);
   const waiting = awaitingFirstGame();
   const waitingHtml = waiting.length ? `<div class="ptag-group-head" data-status-group="awaiting">Waiting for their first game · ${waiting.length}</div>`
-    + waiting.map(n => `<div class="ptag-row"><div class="ptag-summary" style="cursor:default;"><span style="min-width:0;"><span class="ptag-name">${escapeHtml(n)}</span>
-        <span class="ptag-meta">Starts in Tier ${escapeHtml(tagOverridesState[n].tier)} · rated from their first approved result</span></span></div></div>`).join('') : '';
+    + (waitingNote ? `<div class="section-sub" role="status" id="waitingNote">${escapeHtml(waitingNote)}</div>` : '')
+    + waiting.map(waitingPlayerRowHtml).join('') : '';
   box.innerHTML = waitingHtml + groups.map(g => `<div class="ptag-group-head" data-status-group="${g.st}">${PlayerStatus.LABEL[g.st]} · ${g.rows.length}</div>`
     + g.rows.map(p=>{
     const startingTier = STARTING_TIER_MAP[p.name] || '';
@@ -620,4 +711,5 @@ function renderPlayerTagsList(){
     });
   });
   wirePlayerStatusControls(box);
+  wireWaitingPlayers(box);
 }
