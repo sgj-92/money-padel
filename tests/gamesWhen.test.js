@@ -33,19 +33,23 @@ maybe('Games › When: Months ticks several months, Dates sets a range; the list
       const count = () => getFilteredGamesViewModel().games.length;
       const months = gamesAvailableMonths();
       const [m1, m2] = [months[0], months[1]];
-      const mode = document.getElementById('gwMode'); mode.value = 'months'; mode.dispatchEvent(new Event('change'));
+      const mode = document.getElementById('gamesMonthSelect'); const opts = [...mode.options].map((o) => o.textContent); mode.value = '__months'; mode.dispatchEvent(new Event('change'));
       const afterOne = { ticked: gamesMonths.slice(), n: count() };
       document.querySelector(`[data-gw-month="${m2}"]`).click();
       const both = { ticked: gamesMonths.slice().sort(), n: count(), label: gamesMonthText(),
         want: getDisplayMatches().filter((m) => m._status === 'approved' && [m1, m2].includes(Period.calendar.of(m.date))).length,
         heading: document.querySelector('#gamesView .section-heading:last-of-type') && document.getElementById('gamesFiltersToggle').textContent };
-      const mode2 = document.getElementById('gwMode'); mode2.value = 'range'; mode2.dispatchEvent(new Event('change'));
+      const mode2 = document.getElementById('gamesMonthSelect'); mode2.value = '__range'; mode2.dispatchEvent(new Event('change'));
+      const one = { selects: document.querySelectorAll('#gamesFiltersToggleBody select').length, shows: mode2.options[mode2.selectedIndex].textContent };
       const from = document.getElementById('gwFrom'); from.value = '2026-09-01'; from.dispatchEvent(new Event('change'));
       const to = document.getElementById('gwTo'); to.value = '2026-09-30'; to.dispatchEvent(new Event('change'));
       const range = { n: count(), label: gamesMonthText(), want: getDisplayMatches().filter((m) => m._status === 'approved' && m.date >= '2026-09-01' && m.date <= '2026-09-30').length,
         picture: gamesPicturePages(getFilteredGamesViewModel()).map((p) => p.context) };
-      return { m1, m2, afterOne, both, range, wide: document.documentElement.scrollWidth };
+      return { m1, m2, afterOne, both, range, one, opts, wide: document.documentElement.scrollWidth };
     });
+    assert.strictEqual(r.opts[0], 'All time');
+    assert.deepStrictEqual(r.opts.slice(-2), ['Choose from calendar…', 'Custom dates…'], 'one dropdown: the periods, then calendar and dates (Shaun, 7 Dec)');
+    assert.deepStrictEqual(r.one, { selects: 2, shows: 'Custom dates…' }, 'When and Game type: no second When control');
     assert.deepStrictEqual(r.afterOne.ticked, [r.m1], 'starts on the latest month with games');
     assert.deepStrictEqual(r.both.ticked, [r.m1, r.m2].sort());
     assert.strictEqual(r.both.n, r.both.want);

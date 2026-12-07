@@ -83,13 +83,17 @@ function gamesAvailableMonths(){
   return [...set].sort().reverse();
 }
 
-// The When control: one period (as before), several months, or any dates.
+// The When control (Shaun, 7 Dec: "Can't the when just be included or merged
+// with the all time/date picker that's already there"): the one dropdown --
+// All time, each period, then "Choose from calendar…" and "Custom dates…",
+// which open the month ticks or the From / To boxes under it. (Worded
+// without "month": the Padel Championships wording would make it "quarter".)
+const GAMES_WHEN_MONTHS = '__months', GAMES_WHEN_RANGE = '__range';
 function gamesWhenHtml(){
   const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const mode = gamesWhenMode;
   let body = '';
-  if(mode === 'period') body = `<select id="gamesMonthSelect" class="fg-select" aria-label="${escapeHtml(Period.Noun || 'Month')}"></select>`;
-  else if(mode === 'months'){
+  if(mode === 'months'){
     const byYear = {};
     gamesAvailableMonths().forEach(m => { (byYear[m.split('-')[0]] = byYear[m.split('-')[0]] || []).push(m); });
     body = `<div class="gw-months">${Object.keys(byYear).sort().reverse().map(y => `<div class="gw-year"><span class="gw-year-label">${y}</span>
@@ -101,20 +105,24 @@ function gamesWhenHtml(){
       <label class="gw-field"><span>To</span><input type="date" id="gwTo" class="fg-select" value="${escapeHtml(gamesTo)}"${gamesFrom ? ` min="${escapeHtml(gamesFrom)}"` : ''}></label>
     </div>`;
   }
-  return `<div class="fg-row"><label class="fg-label" for="gwMode">When</label>
-    <select id="gwMode" class="fg-select gw-mode" aria-label="When">
-      <option value="period"${mode === 'period' ? ' selected' : ''}>One ${escapeHtml((Period.noun || 'month'))}</option>
-      <option value="months"${mode === 'months' ? ' selected' : ''}>Calendar</option>
-      <option value="range"${mode === 'range' ? ' selected' : ''}>Dates</option>
-    </select>
-    <div class="gw-body">${body}</div>
+  return `<div class="fg-row"><label class="fg-label" for="gamesMonthSelect">When</label>
+    <select id="gamesMonthSelect" class="fg-select" data-native="1" aria-label="When"></select>
+    ${body ? `<div class="gw-body">${body}</div>` : ''}
   </div>`;
 }
 
 function wireGamesWhen(){
-  const mode = document.getElementById('gwMode');
-  if(mode) mode.onchange = () => {
-    gamesWhenMode = mode.value;
+  const sel = document.getElementById('gamesMonthSelect');
+  if(!sel) return;
+  populateMonthSelect(sel, gamesMonth);
+  [[GAMES_WHEN_MONTHS, 'Choose from calendar…'], [GAMES_WHEN_RANGE, 'Custom dates…']].forEach(([v, t]) => {
+    const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o);
+  });
+  sel.value = gamesWhenMode === 'months' ? GAMES_WHEN_MONTHS : gamesWhenMode === 'range' ? GAMES_WHEN_RANGE : gamesMonth;
+  sel.onchange = () => {
+    const v = sel.value;
+    gamesWhenMode = v === GAMES_WHEN_MONTHS ? 'months' : v === GAMES_WHEN_RANGE ? 'range' : 'period';
+    if(gamesWhenMode === 'period') gamesMonth = v;
     // Starting points that show something: this month, or the last 30 days.
     if(gamesWhenMode === 'months' && !gamesMonths.length){ const a = gamesAvailableMonths(); if(a.length) gamesMonths = [a[0]]; }
     if(gamesWhenMode === 'range' && !gamesFrom && !gamesTo){
@@ -720,14 +728,6 @@ or a team per line with 🏆 and the sets"></textarea>
   }
 
   wireGamesWhen();
-  const gamesMonthSelect = document.getElementById('gamesMonthSelect');
-  if(gamesMonthSelect){
-    populateMonthSelect(gamesMonthSelect, gamesMonth);
-    gamesMonthSelect.addEventListener('change', e=>{
-      gamesMonth = e.target.value;
-      renderGamesTab();
-    });
-  }
 
   const playerFields = [0,1,2,3].map(i => document.getElementById(`gamesPlayer${i}`)).filter(Boolean);
   if(playerFields.length){
