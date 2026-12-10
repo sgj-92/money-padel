@@ -871,27 +871,36 @@
     });
     return rows.length * RH + 24;
   }
+  // A head-to-head picture. Long ones are split into pages by the caller
+  // (h2hScreen.js), each short enough that WhatsApp keeps it sharp (Shaun,
+  // 10 Dec: "not of a high enough quality now to see the results"): a page
+  // may have no scoreline (`score` null), no meetings, and teammates with or
+  // without their rows. `note` is a quiet line under the meetings.
   function headToHead(v, o = {}) {
     const P = 64, inner = W - 2 * P;
-    const team = v.teammates && v.teammates.rows.length ? v.teammates : null;
-    const h = P + 56 + 40 + 76 + 30 + 200 + 30 + (v.rows.length * 124 + 24)
-      + (team ? 40 + 60 + 50 + team.rows.length * 124 + 24 : 0) + P;
+    const team = v.teammates || null;
+    const teamRows = team && team.rows ? team.rows : [];
+    const h = P + 56 + 40 + 76 + 30 + (v.score ? 230 : 0) + (v.rows.length ? v.rows.length * 124 + 24 : 0) + (v.note ? 56 : 0)
+      + (team ? 40 + 60 + (team.summary ? 50 : 0) + (teamRows.length ? teamRows.length * 124 + 24 : 0) : 0) + P;
     const cv = canvas(W, h);
     const ctx = cv.getContext('2d');
     background(ctx, W, h);
     let y = P;
     brand(ctx, o.brand, v.month, P, y, 56, W - P); y += 56 + 40;
-    font(ctx, 62, { serif: true }); textAt(ctx, v.title, P, y + 56, { color: C.text }); y += 76 + 30;
-    card(ctx, P, y, inner, 200);
-    scoreline(ctx, v.score, W / 2, y + 92);
-    font(ctx, 30); textAt(ctx, `${v.score.meetings} meeting${v.score.meetings === 1 ? '' : 's'} as opponents`, W / 2, y + 150, { color: C.dim, align: 'center' });
-    y += 200 + 30;
-    y += rowsCard(ctx, v.rows, P, y, inner);
+    font(ctx, 62, { serif: true }); textAt(ctx, fit(ctx, v.title, inner), P, y + 56, { color: C.text }); y += 76 + 30;
+    if (v.score) {
+      card(ctx, P, y, inner, 200);
+      scoreline(ctx, v.score, W / 2, y + 92);
+      font(ctx, 30); textAt(ctx, `${v.score.meetings} meeting${v.score.meetings === 1 ? '' : 's'} as opponents`, W / 2, y + 150, { color: C.dim, align: 'center' });
+      y += 200 + 30;
+    }
+    if (v.rows.length) y += rowsCard(ctx, v.rows, P, y, inner);
+    if (v.note) { font(ctx, 28); textAt(ctx, fit(ctx, v.note, inner), W / 2, y + 36, { color: C.dim, align: 'center' }); y += 56; }
     if (team) {
       y += 40;
-      font(ctx, 40, { weight: 700 }); textAt(ctx, 'As teammates', P, y + 40, { color: C.text }); y += 60;
-      font(ctx, 30); textAt(ctx, team.summary, P, y + 30, { color: C.soft }); y += 50;
-      rowsCard(ctx, team.rows, P, y, inner);
+      font(ctx, 40, { weight: 700 }); textAt(ctx, team.heading || 'As teammates', P, y + 40, { color: C.text }); y += 60;
+      if (team.summary) { font(ctx, 30); textAt(ctx, team.summary, P, y + 30, { color: C.soft }); y += 50; }
+      if (teamRows.length) rowsCard(ctx, teamRows, P, y, inner);
     }
     return cv;
   }

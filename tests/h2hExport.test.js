@@ -73,3 +73,46 @@ maybe('the pictures are drawn in the app\'s look, sized to their rows: a pair an
     assert.deepStrictEqual(app.pageErrors, []);
   } finally { await app.close(); }
 });
+
+// Shaun, 10 Dec: "The output from the picture isn't of a high enough quality
+// now to see the results. I also need a condensed version too with maybe the
+// most recent 5 or 10 games included."
+maybe('pictures: Latest 5 / 10 is one picture; Every game splits into pictures short enough to stay sharp, every game in them', async () => {
+  const app = await H.open({ viewport: { width: 390, height: 844 }, mobile: true });
+  try {
+    const r = await app.run(async () => {
+      const names = PLAYERS.map((p) => p.name);
+      let best = null;
+      names.forEach((a) => names.forEach((b) => { if (a < b) { const n = h2hOpponentMatches(a, b).length + h2hTeammateMatches(a, b).length; if (!best || n > best.n) best = { a, b, n }; } }));
+      document.querySelector('#tabrow .tab-btn[data-tab="h2h"]').click();
+      h2hPlayerA = best.a; h2hPlayerB = best.b; h2hMonth = 'all'; renderH2H();
+      const opp = h2hOpponentMatches(best.a, best.b).sort((x, y) => x.date < y.date ? 1 : -1);
+      const team = h2hTeammateMatches(best.a, best.b).sort((x, y) => x.date < y.date ? 1 : -1);
+      const full = h2hExportView(opp, team, false);
+      const size = (views) => views.map((v) => { const cv = CardPainter.headToHead(v, {}); return [cv.width, cv.height]; });
+      const five = h2hPictureViews(full, '5'), ten = h2hPictureViews(full, '10'), all = h2hPictureViews(full, 'all');
+      // The button shares what the choice says.
+      let shared = null; const real = CardPainter.share;
+      CardPainter.share = async (files) => { shared = files.length; return 'shared'; };
+      const sel = document.getElementById('h2hPictureSize'); sel.value = 'all'; sel.dispatchEvent(new Event('change'));
+      document.getElementById('h2hPicture').click();
+      for (let k = 0; k < 400 && shared === null; k++) await new Promise((res) => setTimeout(res, 20));
+      CardPainter.share = real;
+      return { n: best.n, opp: opp.length, team: team.length, five: { n: five.length, rows: five[0].rows.length, note: five[0].note, score: !!five[0].score, team: five[0].teammates },
+        ten: ten[0].rows.length, allRows: all.reduce((a, v) => a + v.rows.length + (v.teammates ? v.teammates.rows.length : 0), 0),
+        pages: all.length, sizes: size(all), fiveSize: size(five)[0], scoreOnFirstOnly: all.map((v) => !!v.score), shared, opts: [...sel.options].map((o) => o.textContent) };
+    });
+    assert.deepStrictEqual(r.opts, ['Latest 5', 'Latest 10', 'Every game']);
+    assert.strictEqual(r.five.n, 1);
+    assert.strictEqual(r.five.rows, Math.min(5, r.opp));
+    assert.ok(r.five.score, 'the scoreline over every meeting');
+    if (r.opp > 5) assert.strictEqual(r.five.note, `Latest 5 of ${r.opp} meetings`);
+    if (r.team) assert.deepStrictEqual(r.five.team.rows, [], 'teammates as a line, not rows');
+    assert.strictEqual(r.ten, Math.min(10, r.opp));
+    assert.ok(r.fiveSize[1] <= 1750, `Latest 5 is phone-shaped (${r.fiveSize})`);
+    assert.strictEqual(r.allRows, r.opp + r.team, 'every game, none dropped');
+    assert.ok(r.sizes.every(([w, h]) => w === 1080 && h <= 1750), `each picture short enough to stay sharp: ${JSON.stringify(r.sizes)}`);
+    assert.deepStrictEqual(r.scoreOnFirstOnly, r.scoreOnFirstOnly.map((_, i) => i === 0));
+    assert.strictEqual(r.shared, r.pages);
+  } finally { await app.close(); }
+});

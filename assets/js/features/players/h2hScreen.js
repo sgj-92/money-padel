@@ -6,6 +6,9 @@
 // Extracted from app.js unchanged (docs/architecture/PARALLEL_DEVELOPMENT_SPLIT.md).
 
 let h2hPlayerA = null;
+// Share picture: the latest 5, the latest 10, or every game (Shaun, 10 Dec:
+// "I also need a condensed version too with maybe the most recent 5 or 10").
+let h2hPictureSize = '10';
 
 let h2hPlayerB = null;
 
@@ -155,6 +158,9 @@ function renderH2H(){
         <button type="button" class="preset-btn" id="h2hCopy">Copy results</button>
         <button type="button" class="preset-btn" id="h2hPicture">Share picture</button>
       </div>
+      <div class="h2h-pic-size"><select id="h2hPictureSize" class="fg-select" aria-label="Picture of">
+        ${[['5', 'Latest 5'], ['10', 'Latest 10'], ['all', 'Every game']].map(([v, t]) => `<option value="${v}"${h2hPictureSize === v ? ' selected' : ''}>${t}</option>`).join('')}
+      </select></div>
       <div class="h2h-export-msg" id="h2hExportMsg" role="status"></div>
     </div>`;
     // One line per meeting, so a phone screenshot holds many (Shaun, 1 Nov).
@@ -318,8 +324,50 @@ function h2hExportView(opp, team, monthActive){
   return view;
 }
 
+// The pictures to share. "Latest N": one picture -- the scoreline over every
+// meeting, the newest N, and the teammates' record as a line. "Every game":
+// as many pictures as it takes, each at most H2H_PAGE_MAX tall, because a
+// tall picture is shrunk by WhatsApp until it can't be read (Shaun, 10 Dec).
+const H2H_PAGE_MAX = 1750;
+function h2hPictureViews(full, size){
+  const ROW = 124, CARD = 24, HEAD = 64 + 56 + 40 + 76 + 30, SCORE = 230, TEAM_HEAD = 40 + 60 + 50, FOOT = 64;
+  if(size !== 'all'){
+    const n = Number(size) || 10;
+    const more = full.rows.length - n;
+    return [Object.assign({}, full, {
+      rows: full.rows.slice(0, n),
+      note: more > 0 ? `Latest ${n} of ${full.rows.length} meetings` : '',
+      teammates: full.teammates ? { summary: full.teammates.summary + ` · ${full.teammates.rows.length} game${full.teammates.rows.length === 1 ? '' : 's'}`, rows: [] } : null,
+    })];
+  }
+  // Every game, in pages: meetings first, then the games as teammates.
+  const items = full.rows.map(r => ({ kind: 'opp', r })).concat(full.teammates ? full.teammates.rows.map(r => ({ kind: 'team', r })) : []);
+  const pages = [];
+  let page = null, h = 0, i = 0;
+  const open = () => { page = { opp: [], team: [], teamHead: false, first: !pages.length }; h = HEAD + (page.first ? SCORE : 0) + FOOT; pages.push(page); };
+  open();
+  while(i < items.length){
+    const it = items[i];
+    const add = (it.kind === 'opp' ? (page.opp.length ? ROW : ROW + CARD) : (page.team.length ? ROW : ROW + CARD + (page.teamHead ? 0 : TEAM_HEAD)));
+    if(h + add > H2H_PAGE_MAX && (page.opp.length || page.team.length)){ open(); continue; }
+    if(it.kind === 'opp') page.opp.push(it.r); else { page.team.push(it.r); page.teamHead = true; }
+    h += add; i++;
+  }
+  const n = pages.length;
+  return pages.map((pg, k) => ({
+    title: full.title + (n > 1 && k ? ' (cont.)' : ''),
+    month: n > 1 ? `${full.month} · ${k + 1}/${n}` : full.month,
+    score: pg.first ? full.score : null,
+    rows: pg.opp,
+    note: '',
+    teammates: pg.team.length ? { heading: 'As teammates', summary: pages.findIndex(x => x.team.length) === k ? full.teammates.summary : '', rows: pg.team } : null,
+  }));
+}
+
 function wireH2HExport(opp, team, monthActive){
   const msg = (t) => { const el = document.getElementById('h2hExportMsg'); if(el) el.textContent = t; };
+  const sizeSel = document.getElementById('h2hPictureSize');
+  if(sizeSel) sizeSel.onchange = () => { h2hPictureSize = sizeSel.value; msg(''); };
   const copyBtn = document.getElementById('h2hCopy');
   if(copyBtn) copyBtn.onclick = async () => {
     const ok = await copyText(h2hExportText(opp, team, monthActive));
@@ -330,10 +378,12 @@ function wireH2HExport(opp, team, monthActive){
     picBtn.disabled = true;
     try {
       const brand = await CardPainter.loadImage(CLUB.logo);
-      const cv = CardPainter.headToHead(h2hExportView(opp, team, monthActive), { brand });
+      const views = h2hPictureViews(h2hExportView(opp, team, monthActive), h2hPictureSize);
       const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const file = await CardPainter.toFile(cv, `${CLUB.fileSlug}-h2h-${slug(h2hPlayerA)}-v-${slug(h2hPlayerB)}.png`);
-      const outcome = await CardPainter.share([file], { title: `${CLUB.name} — ${h2hExportTitle(monthActive)}` });
+      const base = `${CLUB.fileSlug}-h2h-${slug(h2hPlayerA)}-v-${slug(h2hPlayerB)}`;
+      const files = [];
+      for(let k = 0; k < views.length; k++) files.push(await CardPainter.toFile(CardPainter.headToHead(views[k], { brand }), `${base}${views.length > 1 ? `-${k + 1}` : ''}.png`));
+      const outcome = await CardPainter.share(files, { title: `${CLUB.name} — ${h2hExportTitle(monthActive)}` });
       msg(outcome === 'shared' ? 'Picture shared.' : outcome === 'saved' ? 'Picture saved — post it from your photos.' : outcome === 'ready' ? 'Picture ready: tap Share picture again.' : '');
     } catch(e){ msg('Could not make the picture.'); }
     picBtn.disabled = false;

@@ -328,6 +328,8 @@
 .h2h-res::first-letter{ text-transform: uppercase; }
 .h2h-export{ display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
 .h2h-export-msg{ font-size: 12px; color: var(--text-dim); margin-top: 6px; }
+.h2h-pic-size{ display: flex; justify-content: center; margin-top: 8px; }
+.h2h-pic-size .fg-select{ width: auto; }
 
 /* Compare › Everyone (Shaun, 2 Nov): one player against every opponent. */
 .h2h-tier-sum{ display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--text-soft); }
