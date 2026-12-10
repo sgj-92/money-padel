@@ -894,8 +894,10 @@
       font(ctx, 30); textAt(ctx, `${v.score.meetings} meeting${v.score.meetings === 1 ? '' : 's'} as opponents`, W / 2, y + 150, { color: C.dim, align: 'center' });
       y += 200 + 30;
     }
+    // "Latest 5 of 20 meetings" says what the list is before it starts, in
+    // gold (Shaun, 10 Dec: "clearer to the reader and sit above the results").
+    if (v.note) { font(ctx, 30, { weight: 700, spacing: 0.06 }); textAt(ctx, fit(ctx, String(v.note).toUpperCase(), inner), P, y + 32, { color: C.goldSoft }); y += 56; }
     if (v.rows.length) y += rowsCard(ctx, v.rows, P, y, inner);
-    if (v.note) { font(ctx, 28); textAt(ctx, fit(ctx, v.note, inner), W / 2, y + 36, { color: C.dim, align: 'center' }); y += 56; }
     if (team) {
       y += 40;
       font(ctx, 40, { weight: 700 }); textAt(ctx, team.heading || 'As teammates', P, y + 40, { color: C.text }); y += 60;
