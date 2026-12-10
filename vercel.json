@@ -26,6 +26,28 @@
       "permanent": false
     },
     {
+      "source": "/((?!assets/|api/|review(?:/|$)|poll(?:/|$)).+)",
+      "has": [
+        {
+          "type": "host",
+          "value": "mprstandings.sgj.luxe"
+        }
+      ],
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/((?!assets/|api/|review(?:/|$)|poll(?:/|$)).+)",
+      "has": [
+        {
+          "type": "host",
+          "value": "pcrstandings.sgj.luxe"
+        }
+      ],
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/preview",
       "destination": "/preview/",
       "permanent": false

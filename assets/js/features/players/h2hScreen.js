@@ -157,6 +157,7 @@ function renderH2H(){
       <div class="h2h-export">
         <button type="button" class="preset-btn" id="h2hCopy">Copy results</button>
         <button type="button" class="preset-btn" id="h2hPicture">Share picture</button>
+        <button type="button" class="preset-btn" id="h2hLink">Copy link</button>
       </div>
       <div class="h2h-pic-size"><select id="h2hPictureSize" class="fg-select" aria-label="Picture of">
         ${[['5', 'Latest 5'], ['10', 'Latest 10'], ['all', 'Every game']].map(([v, t]) => `<option value="${v}"${h2hPictureSize === v ? ' selected' : ''}>${t}</option>`).join('')}
@@ -364,8 +365,43 @@ function h2hPictureViews(full, size){
   }));
 }
 
+// ---- A live link to this pair on the standings site (Shaun, 10 Dec) ---------
+// ?h2h=Jords,Fatch -- names as written (spaces as +), matched to the club's
+// players whatever their case. Opens the standings on that pair; anyone can
+// change the two from there.
+function h2hNamesFromLink(search){
+  const raw = new URLSearchParams(String(search || '')).get('h2h');
+  if(!raw) return null;
+  const parts = raw.split(/,|~|\s+v\s+/i).map(x => x.trim()).filter(Boolean);
+  if(parts.length !== 2) return null;
+  // A lookup, not a list: a name in a link may be anyone with results.
+  const byName = (x) => PLAYERS.find(p => p.name.toLowerCase() === x.toLowerCase())
+    || (typeof playerIdFor === 'function' ? PLAYERS.find(p => String(playerIdFor(p.name)).toLowerCase() === String(playerIdFor(x)).toLowerCase()) : null);
+  const find = (x) => { const p = byName(x); return p ? p.name : null; };
+  const a = find(parts[0]), b = find(parts[1]);
+  return a && b && a !== b ? [a, b] : null;
+}
+
+function openH2HFromLink(){
+  if(typeof location === 'undefined') return;
+  const pair = h2hNamesFromLink(location.search);
+  if(!pair) return;
+  h2hPlayerA = pair[0]; h2hPlayerB = pair[1]; h2hMonth = 'all';
+  if(typeof goToSection === 'function') goToSection('rankings');
+  const btn = typeof legacyTabBtn === 'function' ? legacyTabBtn('h2h') : null;
+  if(btn) btn.click();
+  if(typeof renderSectionSubnav === 'function') renderSectionSubnav();
+  renderH2H();
+}
+
 function wireH2HExport(opp, team, monthActive){
   const msg = (t) => { const el = document.getElementById('h2hExportMsg'); if(el) el.textContent = t; };
+  const link = h2hStandingsLink(h2hPlayerA, h2hPlayerB);
+  const linkBtn = document.getElementById('h2hLink');
+  if(linkBtn) linkBtn.onclick = async () => {
+    const ok = await copyText(link);
+    msg(ok ? `Link copied — it always shows ${h2hPlayerA} v ${h2hPlayerB} as it stands: ${link}` : link);
+  };
   const sizeSel = document.getElementById('h2hPictureSize');
   if(sizeSel) sizeSel.onchange = () => { h2hPictureSize = sizeSel.value; msg(''); };
   const copyBtn = document.getElementById('h2hCopy');
@@ -383,7 +419,8 @@ function wireH2HExport(opp, team, monthActive){
       const base = `${CLUB.fileSlug}-h2h-${slug(h2hPlayerA)}-v-${slug(h2hPlayerB)}`;
       const files = [];
       for(let k = 0; k < views.length; k++) files.push(await CardPainter.toFile(CardPainter.headToHead(views[k], { brand }), `${base}${views.length > 1 ? `-${k + 1}` : ''}.png`));
-      const outcome = await CardPainter.share(files, { title: `${CLUB.name} — ${h2hExportTitle(monthActive)}` });
+      // The live link goes with the picture, for the whole record.
+      const outcome = await CardPainter.share(files, { title: `${CLUB.name} — ${h2hExportTitle(monthActive)}`, text: `Every game, live: ${link}` });
       msg(outcome === 'shared' ? 'Picture shared.' : outcome === 'saved' ? 'Picture saved — post it from your photos.' : outcome === 'ready' ? 'Picture ready: tap Share picture again.' : '');
     } catch(e){ msg('Could not make the picture.'); }
     picBtn.disabled = false;

@@ -49,8 +49,11 @@ const CLUBS = {
     periodMinMatches: 5,
     // The read-only standings site (data/siteMode.js). Every host here also
     // needs its redirect rule in vercel.json (tests/club.test.js checks).
-    standingsHosts: [/^mpstandings\./i],
+    // mprstandings.… is the redesign's standings (Vercel Preview, branch
+    // `redesign`), where head-to-head links point from mpr.… (Shaun, 10 Dec).
+    standingsHosts: [/^mpstandings\./i, /^mprstandings\./i],
     standingsDomain: 'mpstandings.sgj.luxe',
+    previewStandingsDomain: 'mprstandings.sgj.luxe',
     // Admins sign in with their own email and password (data/adminAuth.js).
     adminAccounts: true,
     // The old shared Admin password: off since 5 Nov, when Money Padel's
@@ -99,8 +102,9 @@ const CLUBS = {
     // padelchamps.… the app; pcr.… the redesign (Vercel Preview, branch
     // `redesign`), as mpr.… is Money Padel's (Shaun, 15 Nov).
     hosts: [/^padelchamps\./i, /^pcr\./i],
-    standingsHosts: [/^pcstandings\./i],
+    standingsHosts: [/^pcstandings\./i, /^pcrstandings\./i],
     standingsDomain: 'pcstandings.sgj.luxe',
+    previewStandingsDomain: 'pcrstandings.sgj.luxe',
     // A new community: its record starts empty (v3Bridge allowEmpty).
     recordStartsEmpty: true,
     // "Royal Amethyst" (Shaun, 5 Nov): deep violet in place of Money Padel's

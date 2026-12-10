@@ -116,3 +116,42 @@ maybe('pictures: Latest 5 / 10 is one picture; Every game splits into pictures s
     assert.strictEqual(r.shared, r.pages);
   } finally { await app.close(); }
 });
+
+// Shaun, 10 Dec: "shareable links ... alongside it a link which wraps and
+// contains the results between those two players. The link could sit within
+// mprstandings and have the player names in the url. So it's a live link."
+maybe('a live link: ?h2h=A,B opens the standings on that pair; Copy link gives it; the picture goes with it', async () => {
+  const pick = await (async () => {
+    const app = await H.open({ viewport: { width: 390, height: 844 }, mobile: true });
+    try {
+      return await app.run(() => {
+        const names = PLAYERS.map((p) => p.name); let best = null;
+        names.forEach((a) => names.forEach((b) => { if (a < b) { const n = h2hOpponentMatches(a, b).length; if (!best || n > best.n) best = { a, b, n }; } }));
+        h2hPlayerA = best.a; h2hPlayerB = best.b; h2hMonth = 'all';
+        document.querySelector('#tabrow .tab-btn[data-tab="h2h"]').click(); renderH2H();
+        return { ...best, link: h2hStandingsLink(best.a, best.b), button: !!document.getElementById('h2hLink'), spaced: h2hStandingsLink('Ant Slicer', 'Kaz') };
+      });
+    } finally { await app.close(); }
+  })();
+  assert.strictEqual(pick.link, `https://mpstandings.sgj.luxe/?h2h=${encodeURIComponent(pick.a)},${encodeURIComponent(pick.b)}`);
+  assert.strictEqual(pick.spaced, 'https://mpstandings.sgj.luxe/?h2h=Ant+Slicer,Kaz', 'readable: spaces as +');
+  assert.ok(pick.button, 'Copy link beside Share picture');
+
+  const q = `h2h=${encodeURIComponent(pick.a.toLowerCase())},${encodeURIComponent(pick.b)}`;
+  const app = await H.open({ viewport: { width: 390, height: 844 }, mobile: true, path: `index.html?standings&${q}` });
+  try {
+    await app.run(() => new Promise((res) => setTimeout(res, 400)));
+    const r = await app.run(() => ({
+      tab: activeTab, a: h2hPlayerA, b: h2hPlayerB,
+      score: (document.querySelector('#h2hView') || {}).textContent.replace(/\s+/g, ' '),
+      subnav: [...document.querySelectorAll('#sectionSubnav .mp-seg-item, #sectionSubnav button, #sectionSubnav a')].map((x) => x.textContent.trim()).filter(Boolean),
+      admin: isUnlocked,
+    }));
+    assert.strictEqual(r.tab, 'h2h');
+    assert.deepStrictEqual([r.a, r.b], [pick.a, pick.b], 'names matched whatever their case');
+    assert.match(r.score, new RegExp(`${pick.n} meetings? as opponents`));
+    assert.ok(r.subnav.includes('H2H'), `the standings offer it: ${r.subnav}`);
+    assert.strictEqual(r.admin, false);
+    assert.deepStrictEqual(app.pageErrors, []);
+  } finally { await app.close(); }
+});

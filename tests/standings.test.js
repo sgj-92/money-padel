@@ -44,7 +44,7 @@ maybe('opens on the League, offers League, Power and Results only, and nothing p
     assert.strictEqual(r.mode, true);
     assert.strictEqual(r.tab, 'summary', 'the League first');
     assert.ok(r.body);
-    assert.deepStrictEqual(r.subnav, ['League', 'Power', 'Results', 'Monthly']);
+    assert.deepStrictEqual(r.subnav, ['League', 'Power', 'H2H', 'Results', 'Monthly'], 'H2H for live head-to-head links (Shaun, 10 Dec)');
     assert.strictEqual(r.monthlyHref, 'review/', 'Monthly opens the published reviews');
     assert.strictEqual(r.nav, 'none', 'no tab bar to the rest of the app');
     assert.strictEqual(r.chooser, false, 'no "who are you?"');

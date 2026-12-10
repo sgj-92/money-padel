@@ -19,6 +19,23 @@ function isStandingsHost(host){
   return (CLUB.standingsHosts || []).some(re => re.test(String(host || '')));
 }
 
+// Where a shared standings link points: the redesign's standings from the
+// redesign (mpr.… / pcr.… and their standings, the `redesign` deploys), else
+// the community's own.
+function standingsLinkDomain(){
+  const host = typeof location !== 'undefined' ? String(location.hostname || '') : '';
+  const preview = /^(mpr|pcr|mprstandings|pcrstandings)\./i.test(host) || /git-redesign/i.test(host);
+  return (preview && CLUB.previewStandingsDomain) || CLUB.standingsDomain;
+}
+
+// A live head-to-head on the standings site, the two names in the address
+// (Shaun, 10 Dec: "a link which wraps and contains the results between those
+// two players ... with the player names in the url. So it's a live link").
+function h2hStandingsLink(a, b){
+  const name = (n) => encodeURIComponent(String(n)).replace(/%20/g, '+');
+  return `https://${standingsLinkDomain()}/?h2h=${name(a)},${name(b)}`;
+}
+
 function isStandingsMode(){
   if(typeof location === 'undefined') return false;
   return isStandingsHost(location.hostname)

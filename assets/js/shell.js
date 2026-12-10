@@ -134,6 +134,8 @@ function enterStandingsMode(){
   SECTION_SUBNAV.rankings = [
     { tab: 'summary', label: 'League', icon: icon('summary') },
     { tab: 'power', label: 'Power', icon: icon('power') },
+    // A pair, live (Shaun, 10 Dec): opened by a ?h2h=A,B link or chosen here.
+    { tab: 'h2h', label: 'H2H', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5"/><path d="M11 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5"/></svg>' },
     { tab: 'games', label: 'Results', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14"/><path d="M5 12h14"/><path d="M5 17h9"/></svg>' },
     // The published Monthly Reviews, each a swipeable deck (Shaun, 1 Nov). A
     // page of its own (review/), so this item goes there, not to a tab.
@@ -143,6 +145,7 @@ function enterStandingsMode(){
   RANKINGS_MORE_TABLES.length = 0;
   TAB_TO_SECTION.summary = 'rankings';
   TAB_TO_SECTION.games = 'rankings';
+  TAB_TO_SECTION.h2h = 'rankings';
   document.title = CLUB.name + ' · Standings';
   // Names stay names here: a profile is the full app's.
   window.openSheet = function(){};
@@ -805,6 +808,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
     if(!viewerInitDone){
       viewerInitDone = true;
       buildHomeDashboard();
+      // A head-to-head link (?h2h=A,B) opens on that pair (h2hScreen.js).
+      if(typeof openH2HFromLink === 'function') setTimeout(openH2HFromLink, 0);
       // Wrap openSheet once PLAYERS/etc are guaranteed ready -- every internal
       // call site in app.js (after edit/delete/confirm) goes through this
       // same global function, so they all pick up the premium restructuring
