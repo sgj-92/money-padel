@@ -169,7 +169,65 @@ function wireGamesWhen(){
 
 function gamesFilterSummary(typeOptions){
   const playerPart = PlayerFilter.summary(gamesPlayerLabels()) || 'All players';
-  return [gamesMonthText(), playerPart, gamesTypeLabel(typeOptions)].map(escapeHtml).join(' · ');
+  return [gamesMonthText(), playerPart, gamesTypeLabel(typeOptions)].concat(gamesExcludeText() ? [gamesExcludeText()] : []).map(escapeHtml).join(' · ');
+}
+
+// "without Jermaine, Tier S opponents" -- the Leave out filter in words.
+function gamesExcludeText(){
+  const list = gamesExcludeIds.map(id => displayNameFor(id)).concat(gamesExcludeTiers.slice().sort().map(t => `Tier ${t}`));
+  if(!list.length) return '';
+  const words = list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}` : list[0];
+  if(gamesPlayerIds.length !== 1 || gamesExcludeSide === 'any') return `no games with ${words}`;
+  return gamesExcludeSide === 'with' ? `not partnered with ${words}` : `not against ${words}`;
+}
+
+// Leave out (Shaun, 10 Dec, "just for fun": "what Shaun's record is when he
+// doesn't play games against Jermaine").
+function gamesExcludeHtml(){
+  const focus = gamesFocusName();
+  const chips = gamesExcludeIds.map(id => `<span class="gx-chip">${escapeHtml(displayNameFor(id))}<button type="button" class="gx-chip-x" data-gx-remove="${escapeHtml(id)}" aria-label="Put ${escapeHtml(displayNameFor(id))} back">×</button></span>`).join('');
+  return `<div class="fg-row gx">
+    <div class="gp-head"><label class="fg-label" for="gxPlayer" style="margin:0;">Leave out <span class="gx-fun">just for fun</span></label>
+      ${gamesExcludeIds.length || gamesExcludeTiers.length ? `<button type="button" class="gp-clear-all" id="gxClear">Clear</button>` : ''}</div>
+    <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">${focus ? `Games where these were in ${escapeHtml(focus)}’s match are left out of the list and the record.` : 'Games with these players or tiers in them are left out.'}</div>
+    ${chips ? `<div class="gx-chips">${chips}</div>` : ''}
+    <div class="gx-add"><input id="gxPlayer" list="gamesPlayerNamesList" class="fg-select" placeholder="A player to leave out">
+      <button type="button" class="preset-btn" id="gxAdd">Leave out</button></div>
+    <div class="gx-tiers" role="group" aria-label="Leave out tiers">${['S', 'A', 'B', 'C'].map(t => `<button type="button" class="gw-chip${gamesExcludeTiers.includes(t) ? ' is-on' : ''}" data-gx-tier="${t}" aria-pressed="${gamesExcludeTiers.includes(t)}">Tier ${t}</button>`).join('')}</div>
+    ${focus ? `<select id="gxSide" class="fg-select" aria-label="Which side">
+      <option value="against"${gamesExcludeSide === 'against' ? ' selected' : ''}>Against ${escapeHtml(focus)}</option>
+      <option value="with"${gamesExcludeSide === 'with' ? ' selected' : ''}>As ${escapeHtml(focus)}’s partner</option>
+      <option value="any"${gamesExcludeSide === 'any' ? ' selected' : ''}>Either side</option>
+    </select>` : ''}
+    <div class="section-sub gx-msg" id="gxMsg" role="status"></div>
+  </div>`;
+}
+
+function wireGamesExclude(){
+  const say = (t) => { const el = document.getElementById('gxMsg'); if(el) el.textContent = t; };
+  const add = document.getElementById('gxAdd'), input = document.getElementById('gxPlayer');
+  const addIt = () => {
+    const typed = (input.value || '').trim();
+    if(!typed) return;
+    const p = PLAYERS.find(x => x.name.toLowerCase() === typed.toLowerCase());
+    if(!p){ say(`No player called ${typed}.`); return; }
+    const id = playerIdFor(p.name);
+    if(gamesPlayerIds.includes(id)){ say(`${p.name} is chosen above — take them out there first.`); return; }
+    if(!gamesExcludeIds.includes(id)) gamesExcludeIds = gamesExcludeIds.concat([id]);
+    renderGamesTab();
+  };
+  if(add) add.onclick = addIt;
+  if(input) input.onkeydown = (e) => { if(e.key === 'Enter'){ e.preventDefault(); addIt(); } };
+  document.querySelectorAll('[data-gx-remove]').forEach(b => { b.onclick = () => { gamesExcludeIds = gamesExcludeIds.filter(x => x !== b.dataset.gxRemove); renderGamesTab(); }; });
+  document.querySelectorAll('[data-gx-tier]').forEach(b => { b.onclick = () => {
+    const t = b.dataset.gxTier;
+    gamesExcludeTiers = gamesExcludeTiers.includes(t) ? gamesExcludeTiers.filter(x => x !== t) : gamesExcludeTiers.concat([t]);
+    renderGamesTab();
+  }; });
+  const side = document.getElementById('gxSide');
+  if(side) side.onchange = () => { gamesExcludeSide = side.value; renderGamesTab(); };
+  const clear = document.getElementById('gxClear');
+  if(clear) clear.onclick = () => { gamesExcludeIds = []; gamesExcludeTiers = []; renderGamesTab(); };
 }
 
 // The selected player's record over `matches`. The rule lives in
@@ -189,6 +247,7 @@ function gamesRecordHtml(rec, typeOptions){
   const context = [gamesFocusName()]
     .concat(gamesType === 'all' ? [] : [gamesTypeLabel(typeOptions)])
     .concat([gamesMonthText()])
+    .concat(gamesExcludeText() ? [gamesExcludeText()] : [])
     .map(escapeHtml).join(' · ');
   const attrs = `data-played="${rec.played}" data-wins="${rec.wins}" data-draws="${rec.draws}" data-losses="${rec.losses}"`;
   if(!rec.played){
@@ -257,7 +316,7 @@ function gamesPictureView(vm, page, pages){
   return {
     title: focus ? `${focus}'s games` : names.length ? `Games with ${PlayerFilter.summary(names)}` : 'Games played',
     month: gamesMonthText(),
-    context: [gamesType === 'all' ? 'All game types' : gamesTypeLabel(vm.typeOptions), gamesMonthText()].concat(of > 1 ? [`${p + 1} of ${of}`] : []).join(' · '),
+    context: [gamesType === 'all' ? 'All game types' : gamesTypeLabel(vm.typeOptions), gamesMonthText()].concat(gamesExcludeText() ? [gamesExcludeText()] : []).concat(of > 1 ? [`${p + 1} of ${of}`] : []).join(' · '),
     // With no players chosen, the count instead of a table.
     summary: names.length ? '' : `${vm.games.length} game${vm.games.length === 1 ? '' : 's'}${draws ? ` · ${draws} draw${draws === 1 ? '' : 's'}` : ''}`,
     // The players' figures once, on the first picture.
@@ -430,6 +489,7 @@ function renderGamesTab(){
         <datalist id="gamesPlayerNamesList">${allPlayerNames().map(n=>`<option value="${escapeHtml(n)}">`).join('')}</datalist>
         <div id="gamesPlayersMessage" class="section-sub" style="margin:2px 0 0; font-size:10.5px; color:var(--gold-bright);">${escapeHtml(gamesPlayersNote)}</div>
       </div>
+      ${gamesExcludeHtml()}
       <div class="fg-row"><label class="fg-label">Game type</label>
         <select id="gamesTypeSelect" class="fg-select"></select>
       </div>
@@ -750,6 +810,7 @@ or a team per line with 🏆 and the sets"></textarea>
   }
 
   wireGamesWhen();
+  wireGamesExclude();
 
   const playerFields = [0,1,2,3].map(i => document.getElementById(`gamesPlayer${i}`)).filter(Boolean);
   if(playerFields.length){

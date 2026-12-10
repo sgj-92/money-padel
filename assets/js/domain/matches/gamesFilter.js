@@ -80,6 +80,30 @@
     if (type !== 'all' && GameType) games = games.filter((m) => GameType.matches(type, d.gameTypeOf(m)));
 
     games = PlayerFilter.filter(games, playerIds, d.toId);
+
+    // Leave out (Shaun, 10 Dec, "just for fun": "Shaun's record when he
+    // doesn't play games against Jermaine"): games where a left-out player,
+    // or a player of a left-out tier on the day (deps.tierAt), was against
+    // the one chosen player, with him, or on either side. With no single
+    // player chosen, any game they are in.
+    const ex = f.exclude || {};
+    const exIds = (ex.playerIds || []).map((x) => String(x).toLowerCase());
+    const exTiers = ex.tiers || [];
+    if (exIds.length || exTiers.length) {
+      const id = (n) => String(d.toId ? d.toId(n) : n).toLowerCase();
+      const focus = playerIds.length === 1 ? String(playerIds[0]).toLowerCase() : null;
+      const side = focus ? (ex.side || 'against') : 'any';
+      games = games.filter((m) => {
+        const w = m.winners || [], l = m.losers || [];
+        let names = w.concat(l);
+        if (focus) {
+          const mine = w.some((n) => id(n) === focus) ? w : l;
+          const theirs = mine === w ? l : w;
+          names = side === 'against' ? theirs : side === 'with' ? mine.filter((n) => id(n) !== focus) : names.filter((n) => id(n) !== focus);
+        }
+        return !names.some((n) => exIds.includes(id(n)) || (exTiers.length && d.tierAt && exTiers.includes(d.tierAt(n, m.date))));
+      });
+    }
     // The comparator the Games log has always used; kept exactly, so the order
     // of same-day games cannot change.
     games.sort((a, b) => (a.date < b.date ? 1 : -1));

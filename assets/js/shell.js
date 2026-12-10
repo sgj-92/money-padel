@@ -745,6 +745,7 @@ function openMatchInGames(matchId){
   if(typeof expandedGameId !== 'undefined') expandedGameId = matchId;
   if(typeof gamesMonth !== 'undefined') gamesMonth = 'all';
   if(typeof gamesWhenMode !== 'undefined') gamesWhenMode = 'period';
+  if(typeof gamesExcludeIds !== 'undefined'){ gamesExcludeIds = []; gamesExcludeTiers = []; }
   if(typeof gamesType !== 'undefined') gamesType = 'all';
   if(typeof gamesPlayerIds !== 'undefined') gamesPlayerIds = [];
   if(typeof renderGamesTab === 'function') renderGamesTab();

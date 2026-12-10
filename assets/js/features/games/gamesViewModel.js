@@ -18,6 +18,7 @@ function gamesFilterState(){
   const f = { month: gamesMonth, type: gamesType, playerIds: gamesPlayerIds.slice() };
   if(gamesWhenMode === 'months' && gamesMonths.length){ f.month = 'all'; f.months = gamesMonths.slice(); }
   if(gamesWhenMode === 'range' && (gamesFrom || gamesTo)){ f.month = 'all'; f.from = gamesFrom; f.to = gamesTo; }
+  if(gamesExcludeIds.length || gamesExcludeTiers.length) f.exclude = { playerIds: gamesExcludeIds.slice(), tiers: gamesExcludeTiers.slice(), side: gamesExcludeSide };
   return f;
 }
 
@@ -34,6 +35,7 @@ function getFilteredGamesViewModel(filters){
   const approved = getDisplayMatches().filter(m => m._status === 'approved');
   const r = GamesFilter.apply(approved, f, {
     gameTypeOf, toId: playerIdFor,
+    tierAt: (name, date) => (typeof historicalTierOf === 'function' ? historicalTierOf(name, date) : null),
     GameType: (typeof GameType !== 'undefined') ? GameType : null,
     PlayerFilter,
   });

@@ -1080,6 +1080,11 @@ let gamesWhenMode = 'period';
 let gamesMonths = [];
 let gamesFrom = '';
 let gamesTo = '';
+// Leave out (just for fun, Shaun 10 Dec): players (ids) and tiers whose games
+// are left out, and which side of the one chosen player they count on.
+let gamesExcludeIds = [];
+let gamesExcludeTiers = [];
+let gamesExcludeSide = 'against';
 // Tier composition of the four players on the day: 'all', 'cat:ALL_A',
 // 'match:AB vs BB', and so on. Layers with Month and Player rather than
 // replacing either.
