@@ -118,10 +118,20 @@ function rankArrowHtml(change){
   return ` · <span class="${up?'perf-pos':'perf-neg'}">${up?'▲':'▼'}${Math.abs(change)}</span>`;
 }
 
+// Win / Loss › Win % with draws left out (Shaun, 11 Dec: "an option to show
+// it only as wins and losses, ignoring draws"): wins over wins + losses.
+// Off, a draw is a game played, as everywhere else.
+let wlIgnoreDraws = false;
+function wlWinPct(p){
+  if(!wlIgnoreDraws) return p.winpct;
+  const decided = (p.wins || 0) + (p.losses || 0);
+  return decided ? Math.round(1000 * p.wins / decided) / 10 : 0;
+}
+
 function sortRows(rows){
   const arr = [...rows];
   if(activeTab==='wl'){
-    if(activeSort==='winpct') arr.sort((a,b)=> b.winpct - a.winpct || b.total - a.total);
+    if(activeSort==='winpct') arr.sort((a,b)=> wlWinPct(b) - wlWinPct(a) || b.total - a.total);
     else if(activeSort==='total') arr.sort((a,b)=> b.total - a.total);
     else if(activeSort==='wins') arr.sort((a,b)=> b.wins - a.wins);
     else if(activeSort==='name') arr.sort((a,b)=> a.name.localeCompare(b.name));
@@ -313,10 +323,10 @@ function render(){
         <div class="badge ${p.tier}">${p.tier}</div>
         <div class="namecol">
           <div class="nm">${p.name}</div>
-          <div class="meta">${p.total} game${p.total===1?'':'s'} played</div>
+          <div class="meta">${wlIgnoreDraws && p.draws ? `${p.total} game${p.total===1?'':'s'} · ${p.draws}D not counted` : `${p.total} game${p.total===1?'':'s'} played`}</div>
         </div>
         <div class="wl">
-          <div class="pct">${p.winpct}%</div>
+          <div class="pct">${wlWinPct(p)}%</div>
           <div class="rec"><span class="w">${p.wins}W</span>${p.draws ? ` · <span class="d">${p.draws}D</span>` : ''} · <span class="l">${p.losses}L</span></div>
         </div>
       `;

@@ -329,8 +329,15 @@ function syncRankingsFilterDot(){
   const dflt = typeof defaultRankingMinGames === 'function' ? defaultRankingMinGames(selectedMonth) : (selectedMonth === 'all' ? 10 : 5);
   const nonDefault = minGames !== dflt
     || (search && search.value.trim() !== '') || includeIdle || includeInactive
-    || (typeof activeSortP !== 'undefined' && activeSortP !== 'rating');
+    || (typeof activeSortP !== 'undefined' && activeSortP !== 'rating')
+    || (activeTab === 'wl' && typeof wlIgnoreDraws !== 'undefined' && wlIgnoreDraws);
   btn.classList.toggle('has-filters', nonDefault);
+  // Win % counts is a Win / Loss choice.
+  const draws = document.getElementById('wlDrawsRow');
+  if(draws){
+    draws.style.display = activeTab === 'wl' ? '' : 'none';
+    draws.querySelectorAll('[data-wl-draws]').forEach(b => b.classList.toggle('active', (b.dataset.wlDraws === 'out') === !!(typeof wlIgnoreDraws !== 'undefined' && wlIgnoreDraws)));
+  }
 }
 
 function buildCompactFiltersBar(){
@@ -437,6 +444,22 @@ function buildCompactFiltersBar(){
   // too much on it), here with the other ways of widening the list. The gold
   // dot on the Filter button says when either is on.
   const stateFilterRow = document.getElementById('stateFilterRow');
+  // Win / Loss only: how Win % treats draws (Shaun, 11 Dec).
+  const drawsRow = document.createElement('div');
+  drawsRow.id = 'wlDrawsRow';
+  drawsRow.innerHTML = `<div class="section-sub" style="margin-top:12px;">Win % counts</div>
+    <div class="minGamesPresets wl-draws">
+      <button type="button" class="preset-btn" data-wl-draws="in">Draws as games played</button>
+      <button type="button" class="preset-btn" data-wl-draws="out">Wins &amp; losses only</button>
+    </div>`;
+  panel.appendChild(drawsRow);
+  const syncDraws = () => {
+    drawsRow.style.display = activeTab === 'wl' ? '' : 'none';
+    drawsRow.querySelectorAll('[data-wl-draws]').forEach(b => b.classList.toggle('active', (b.dataset.wlDraws === 'out') === wlIgnoreDraws));
+  };
+  drawsRow.querySelectorAll('[data-wl-draws]').forEach(b => { b.onclick = () => { wlIgnoreDraws = b.dataset.wlDraws === 'out'; syncDraws(); render(); }; });
+  filtersBtn.addEventListener('click', syncDraws);
+  syncDraws();
   if(stateFilterRow){
     const stateLabel = document.createElement('div');
     stateLabel.className = 'section-sub';
