@@ -152,6 +152,8 @@ built; they exist — `scripts/screenshots.js`, 19 captures in
 
 ### Added since the compaction
 
+**Win / Loss: Win % without draws — BUILT on `redesign` (4787892), 11 Dec.** Shaun: "On win %, add an option to show it only as wins and losses, ignoring draws." Rankings › Filters (Win / Loss only) › **Win % counts: Draws as games played | Wins & losses only**. Off by default; on: W ÷ (W + L), the Win % sort follows, rows say "N games · xD not counted", the filter dot lights. Display only (`wlWinPct`, powerRankingsScreen.js); every other win % (Monthly Information, Board Pack, League) still counts draws as games played. Redesign 1231 / 1231.
+
 **Games › Leave out (just for fun) — BUILT on `redesign` (8dc293b), 10 Dec.** Shaun: "exclude a player/tier when looking at a players results ... what Shaun's record is when he doesn't play games against Jermaine". Played games & results › Filters › **Leave out**: players (chips) and Tier S/A/B/C (tier on the day, `historicalTierOf`); with one player chosen, **Against / As partner / Either side**; with none, any game they're in. `GamesFilter.apply` `exclude {playerIds, tiers, side}` + `deps.tierAt`; state `gamesExcludeIds/Tiers/Side`. Record line, list, filter summary and the shared picture all follow and say it ("not against Rishi or Tier A"). Display only; no rating touched. Redesign 1230 / 1230.
 
 **H2H picture: "Latest N of M meetings" above the games in gold — BUILT on `redesign` (8691406), 10 Dec.** Shaun: "Make the recent 5 of 20 clearer to the reader and sit above the results in gold." `CardPainter.headToHead` draws `note` before the rows, bold caps in goldSoft (as the pack's sub-headings). Redesign 1228 / 1228.
