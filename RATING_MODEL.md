@@ -360,6 +360,8 @@ Both reproduce exactly.
 Shipped deliberately more conservative than the best-performing value until
 shadow-testing accumulates real reviews.
 
+**Season start (`SEASON_RESET`) — the one deliberate rebase.** Shaun's decision, 12 Dec 2026 (Money Padel's fresh start): from **1 Jan 2027** every player restarts at the seed of the tier they hold that day (C 1100, B 1400, A 1700, S 2000) with **effective evidence 0**, so they move as a new player (K 40) until it settles. Lifetime matches are untouched. The event derives its numbers from the state it meets (`ratingEngine.js`), so it is right whenever it is recorded and however late a tier move lands; same-day order puts it after tier moves and before a reassessment. It is a season boundary chosen by the club, not a tier-change rule: the rule below still holds for every promotion and demotion.
+
 **Never rebase to the new tier's seed.** Experiment 13C showed rebasing Shaun to
 1400 predicted a 48.4% win rate against an actual 25.0%, degrading Brier from
 0.170 to 0.217 and win accuracy from 81.3% to 75.0%. The target is T2, never the
