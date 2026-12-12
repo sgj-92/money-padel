@@ -100,6 +100,9 @@
         input.revision = e.revision ?? null;
         input.supersedes = e.supersedes ?? null;
         if (e.newTier !== null && e.newTier !== undefined) input.newTier = e.newTier;
+        // A season start is replayed as the decision it was -- restart at the
+        // tier's seed -- never as the numbers it produced last time.
+        if (e.eventType === Engine.EVENT.SEASON_RESET) { delete input.newTier; return input; }
         // Only when the event actually moved it -- see the note at the top.
         if (typeof e.newPowerRating === 'number' && e.newPowerRating !== e.previousPowerRating) {
           input.newPowerRating = e.newPowerRating;
@@ -167,7 +170,15 @@
         const id = Store.eventId(e);
         return !superseded[id];
       });
-      return { ...inputs, events: kept.concat(change.events) };
+      // In the order a replay of the stored record will see them (date, then
+      // the same-day order), so what is written reproduces itself.
+      const all = kept.concat(change.events).map((e, i) => ({ e, i }));
+      all.sort((a, b) => {
+        if (a.e.effectiveDate !== b.e.effectiveDate) return a.e.effectiveDate < b.e.effectiveDate ? -1 : 1;
+        const ra = Review.eventRank(a.e.eventType), rb = Review.eventRank(b.e.eventType);
+        return ra !== rb ? ra - rb : a.i - b.i;
+      });
+      return { ...inputs, events: all.map((x) => x.e) };
     }
     const matches = inputs.matches.slice();
     if (change.type === 'append') {

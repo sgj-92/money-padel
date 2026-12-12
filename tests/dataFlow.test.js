@@ -198,7 +198,7 @@ test('nothing recomputes the record without redrawing the screen', () => {
   const allowed = ['return PerfTrace.time(', 'function recomputeAll'];
   const unexpected = callers.filter(c =>
     !allowed.some(a => c.text.startsWith(a))
-    && !/dataChanged|applyDataRangeChange|init/.test(c.fn));
+    && !/dataChanged|applyDataRangeChange|applySeasonScope|init/.test(c.fn));  // applySeasonScope: the Season setting, Data range's sibling (12 Dec 2026)
   assert.deepStrictEqual(unexpected, [],
     'recomputeAll() is called outside dataChanged(): that screen will show the old numbers.\n'
     + unexpected.map(c => `  ${c.file}:${c.line}  ${c.text}`).join('\n'));

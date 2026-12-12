@@ -50,6 +50,7 @@
     'PROMOTION',
     'DEMOTION',
     'TIER_RETAINED',
+    'SEASON_RESET',
     'CLUB_RATING_REASSESSMENT',
     'MATCH_UPDATE',
   ];
@@ -139,8 +140,14 @@
       const decided = {};
       const supersededHere = {};
       events.forEach((e) => { if (e.supersedes) supersededHere[e.supersedes] = true; });
+      // A season start is not movement: it is where the season's ratings
+      // begin, so it opens the month for that player (Shaun, 12 Dec 2026).
+      const seasonOpen = {};
+      events.filter((e) => e.eventType === Engine.EVENT.SEASON_RESET && monthOf(e.effectiveDate) === month && typeof e.newPowerRating === 'number')
+        .forEach((e) => { seasonOpen[e.playerId] = e.newPowerRating; });
       events.filter((e) => e.eventType !== Engine.EVENT.MATCH_UPDATE
         && e.eventType !== Engine.EVENT.PLAYER_INITIALISED
+        && e.eventType !== Engine.EVENT.SEASON_RESET
         && !supersededHere[e.id]
         && monthOf(e.effectiveDate) === month
         && typeof e.previousPowerRating === 'number' && typeof e.newPowerRating === 'number')
@@ -154,7 +161,7 @@
         // Month start is the previous close where it exists; for a player who
         // entered this month it is the rating they carried into their first
         // match, which is exactly that match's preMatchRating.
-        const start = openRatings[name] !== undefined ? openRatings[name] : p.first.preMatchRating;
+        const start = seasonOpen[name] !== undefined ? seasonOpen[name] : openRatings[name] !== undefined ? openRatings[name] : p.first.preMatchRating;
         const end = closeRatings[name];
         const perfRow = perf.find((x) => x.playerId === name && x.month === month);
         const rOpen = openRatings[name] !== undefined && tierOpen ? rank(openRatings, tierOpen, name) : null;

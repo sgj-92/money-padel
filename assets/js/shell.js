@@ -616,7 +616,60 @@ function openFullHistoryConfirm(parentModal){
 // in Full History, never in the recommended view, and taps straight through
 // to the setting that controls it -- so it explains itself rather than just
 // warning.
+// ---- Season: which season the app shows (seasonScope.js; Shaun, 12 Dec) ----
+function openSeasonSheet(){
+  let modal = document.getElementById('seasonModal');
+  if(!modal){
+    modal = document.createElement('div');
+    modal.className = 'shell-more-sheet';
+    modal.id = 'seasonModal';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e)=>{ if(e.target === modal) modal.classList.remove('show'); });
+  }
+  renderSeasonSheet(modal);
+  modal.classList.add('show');
+}
+function renderSeasonSheet(modal){
+  const cur = Season.current();
+  const chosen = seasonScopeSeason();
+  const opts = Season.list().slice().reverse().map(s => ({
+    value: s.id === cur.id ? 'current' : s.id, label: s.label,
+    sub: s.id === cur.id ? 'This season: ratings, tables and records since ' + fmtSeasonDay(s.start) : 'Frozen as it ended on ' + fmtSeasonDay(s.end),
+    on: chosen ? chosen.id === s.id : false,
+  })).concat([{ value: 'all', label: 'All time', sub: 'Every season together. Ratings are today’s.', on: !chosen }]);
+  modal.innerHTML = `<div class="shell-more-panel">
+    <h3>Season</h3>
+    <div class="mp-section-label" style="margin-bottom:8px;">Show</div>
+    ${opts.map(o => `<button class="dr-option ${o.on ? 'selected' : ''}" data-season="${o.value}">
+      <span class="dr-option-label">${escapeHtml(o.label)}</span><span class="dr-option-sub">${escapeHtml(o.sub)}</span></button>`).join('')}
+  </div>`;
+  modal.querySelectorAll('[data-season]').forEach(b => { b.onclick = () => { applySeasonScope(b.dataset.season); renderSeasonSheet(modal); }; });
+}
+function fmtSeasonDay(iso){
+  if(!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${Number(d)} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m) - 1]} ${y}`;
+}
+// A badge in the header while a past season, or all time, is shown.
+function syncSeasonIndicator(){
+  const header = document.querySelector('.shell-header');
+  if(!header) return;
+  let pill = document.getElementById('seasonIndicator');
+  const show = typeof seasonsOn === 'function' && seasonsOn() && seasonScope !== 'current' && (!seasonScopeSeason() || seasonScopePast());
+  if(!show){ if(pill) pill.remove(); return; }
+  if(!pill){
+    pill = document.createElement('button');
+    pill.id = 'seasonIndicator';
+    pill.className = 'full-history-pill season-pill';
+    pill.onclick = ()=> openSeasonSheet();
+    header.insertBefore(pill, document.getElementById('shellSectionTitle') || null);
+  }
+  pill.textContent = seasonScopeSeason() ? seasonScopeSeason().id : 'All time';
+  pill.title = 'Showing ' + seasonScopeLabel() + ' — tap to change';
+}
+
 function syncFullHistoryIndicator(){
+  syncSeasonIndicator();
   const header = document.querySelector('.shell-header');
   if(!header) return;
   let pill = document.getElementById('fullHistoryIndicator');

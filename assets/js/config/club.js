@@ -54,6 +54,8 @@ const CLUBS = {
     standingsHosts: [/^mpstandings\./i, /^mprstandings\./i],
     standingsDomain: 'mpstandings.sgj.luxe',
     previewStandingsDomain: 'mprstandings.sgj.luxe',
+    // Seasons (config/season.js): a fresh start on 1 Jan 2027 (Shaun, 12 Dec).
+    seasonStarts: ['2027-01-01'],
     // Admins sign in with their own email and password (data/adminAuth.js).
     adminAccounts: true,
     // The old shared Admin password: off since 5 Nov, when Money Padel's

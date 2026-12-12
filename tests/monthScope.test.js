@@ -222,7 +222,7 @@ test('only Power Rankings reads or writes selectedMonth', () => {
   // Rankings, and the plumbing that exists only to serve it.
   const rankings = new Set([
     'render', 'sortRows', 'tierInScope', 'matchesActiveTier', 'reconcileSelectedMonth',
-    'recomputeAll', 'recomputeAllNow', 'init', 'populateMonthSelect', 'applyDataRangeChange',
+    'recomputeAll', 'recomputeAllNow', 'init', 'populateMonthSelect', 'applyDataRangeChange', 'applySeasonScope',
     'computeRankingsPodiumTop3', 'computeKingsOfTiers', 'renderRankingsPodium',
     'renderKingsOfTiersPanel', 'applyRankingEligibility', 'rerenderCurrentTab',
     'syncHeaderSectionTitle', 'updateRankingsHero', 'buildRankingsHero',

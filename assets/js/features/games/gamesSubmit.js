@@ -108,6 +108,10 @@ async function submitNewGame(){
   if(!date || !a1 || !b1 || (!isSingles && (!a2 || !b2))){
     msg.textContent = 'Fill in the date and all player names.'; return;
   }
+  // A finished season is frozen: only an Admin may add to it (Shaun, 12 Dec
+  // 2026: "Read-only, Admin may correct").
+  const frozen = seasonFrozenFor(date);
+  if(frozen){ msg.textContent = frozen; return; }
   const winners = isSingles ? [a1] : [a1,a2];
   const losers = isSingles ? [b1] : [b1,b2];
   if(new Set([...winners,...losers].map(n=>n.toLowerCase())).size !== winners.length+losers.length){
@@ -167,4 +171,12 @@ async function submitNewGame(){
   // Into the freshly drawn screen, not the one that has just been replaced.
   const freshMsg = document.getElementById('agMessage');
   if(freshMsg) freshMsg.textContent = confirmation;
+}
+
+// Why a result dated `date` cannot be submitted by this person, or ''.
+function seasonFrozenFor(date){
+  if(typeof Season === 'undefined' || !Season.started() || isUnlocked) return '';
+  const season = Season.of(date), now = Season.current();
+  if(!season || !now || season.id === now.id) return '';
+  return `${date} is in the ${season.label}, which has finished and is frozen. Results from then can only be added by an Admin.`;
 }

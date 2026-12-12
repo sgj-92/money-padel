@@ -109,6 +109,8 @@ function renderManage(){
   html += adminSection('review', 'Admin monthly review', buildReviewSectionHtml());
   html += adminSection('potm', 'Player of the Month', adminOpenSections.potm ? buildPotmSectionHtml() : '');
   html += adminSection('boardpack', 'Monthly Board Pack', adminOpenSections.boardpack ? buildBoardPackSectionHtml() : '');
+  // A fresh start each season (seasonStartScreen.js; Shaun, 12 Dec 2026).
+  if(typeof Season !== 'undefined' && Season.resets().length) html += adminSection('season', 'New season', adminOpenSections.season ? buildSeasonStartHtml() : '');
   html += adminSection('historical', 'Historical club adjustment', adminOpenSections.historical ? buildHistoricalAdjustmentHtml() + buildMoveDecisionHtml() : '');
   // Off the main More list (Shaun, 4 Oct), kept here for Admin.
   if(NORTH_SOUTH_EVENT) html += adminSection('northsouth', 'North vs South',
@@ -181,6 +183,7 @@ function renderManage(){
   if(typeof wirePlayerSetup === 'function') wirePlayerSetup();
   wireReviewSection();
   wireHistoricalAdjustment();
+  if(typeof wireSeasonStart === 'function') wireSeasonStart();
   wireNameSpellings();
   wireMoveDecision();
   wireBoardPackSection();

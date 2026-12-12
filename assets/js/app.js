@@ -148,6 +148,11 @@ function getAllApprovedMatches(){
   // The Data Range setting is deliberately NOT applied here. It changes what
   // the match-history view shows and nothing else; HISTORICAL_DISPLAY_MATCHES
   // is added in getDisplayMatches() alone. No calculation can reach it.
+  //
+  // The Season setting IS applied here (data/seasonScope.js; Shaun, 12 Dec
+  // 2026): the 2027 season's tables, records and head-to-heads are its own.
+  // It never reaches a rating -- ratings are the engine's, read from v3.
+  if(typeof inSeasonScope === 'function') all = all.filter(m => inSeasonScope(m.date));
   return all;
 }
 
@@ -163,7 +168,10 @@ function getEffectiveMatches(){
 function getDisplayMatches(){
   const effective = getAllApprovedMatches().map(m=>({...m, _status:'approved'}));
   const pending = extraMatchesState.filter(m=>m.status==='pending' && !deletedIdsState.includes(m.id)).map(m=>({...m, _status:'pending'}));
-  const historical = dataRange === 'all'
+  // The pre-June 2026 games belong to the first season.
+  const firstSeason = typeof seasonScopeSeason !== 'function' || !seasonScopeSeason()
+    || (typeof Season !== 'undefined' && Season.list()[0] && seasonScopeSeason().id === Season.list()[0].id);
+  const historical = dataRange === 'all' && firstSeason
     ? (typeof HISTORICAL_DISPLAY_MATCHES === 'undefined' ? [] : HISTORICAL_DISPLAY_MATCHES).map(m=>({...m, _status:'approved', _displayOnly:true}))
     : [];
   return effective.concat(pending).concat(historical);
@@ -852,10 +860,18 @@ function recomputeAllNow(){
     return;
   }
 
-  const ratings = V3Bridge.ratingsMap(V3_STATE);
+  let ratings = V3Bridge.ratingsMap(V3_STATE);
   // Tier comes from v3 too, so a rating and the tier shown beside it always
   // describe the same state.
-  const v3Tiers = V3Bridge.tierMap(V3_STATE);
+  let v3Tiers = V3Bridge.tierMap(V3_STATE);
+  // A past season is shown as it ended: each player's rating and tier on its
+  // last day, and only those who had played by then (seasonScope.js).
+  const pastSeason = typeof seasonScopePast === 'function' ? seasonScopePast() : null;
+  const pastStanding = pastSeason ? seasonStandingAt(pastSeason.end) : null;
+  if(pastStanding){
+    ratings = {}; v3Tiers = {};
+    Object.keys(pastStanding).forEach(n => { ratings[n] = pastStanding[n].rating; if(pastStanding[n].tier) v3Tiers[n] = pastStanding[n].tier; });
+  }
   Object.keys(v3Tiers).forEach(n=>{ TIER_MAP[n] = v3Tiers[n]; });
 
   // NOTE (migration task): enrichMatches recomputes expectations from CURRENT
@@ -875,6 +891,11 @@ function recomputeAllNow(){
   DRAW_MATCHES = enrichMatches(getAllApprovedMatches().filter(m => m.isDraw));
   PLAYERS = buildPlayers(matchesIncludingDraws(), ratings, TIER_MAP, ACTIVE_MAP);
   PLAYERS.forEach(p=>V3Bridge.decoratePlayer(p, V3_STATE, PRODUCTION_SNAPSHOT_INDEX));
+  if(pastStanding) PLAYERS.forEach(p=>{
+    const st = pastStanding[p.name];
+    if(st && typeof st.reliability === 'number'){ p.reliability = st.reliability; p.reliabilityPct = Math.round(st.reliability * 1000) / 10; }
+    p.v3Rating = p.rating;
+  });
   // Each player's standing in the group (playerStatus.js): the status on their
   // record, else the legacy Admin flag -- looked up under any name they have
   // had -- else active. `active` keeps its old meaning for every engine that

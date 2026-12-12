@@ -38,6 +38,12 @@
     DEMOTION: 'DEMOTION',
     TIER_RETAINED: 'TIER_RETAINED',
     CLUB_RATING_REASSESSMENT: 'CLUB_RATING_REASSESSMENT',
+    // A new season (Shaun, 12 Dec 2026: Money Padel's fresh start on 1 Jan
+    // 2027): the player restarts at their tier's seed -- the tier they hold
+    // on the day -- with no evidence, so their rating moves as a new
+    // player's does. Decided: tier at the end of the old season; everyone
+    // new again. Lifetime matches, a fact, are untouched.
+    SEASON_RESET: 'SEASON_RESET',
   };
 
   // ---------- Reliability & K ----------
@@ -313,8 +319,18 @@
 
     if (ev.newTier !== undefined) s.tier = ev.newTier;
 
+    // A season start derives its values from the state it meets, so it is
+    // right whenever it is recorded and however late a tier move lands. It
+    // ignores any rating or evidence an event carries.
+    const seasonStart = ev.eventType === EVENT.SEASON_RESET;
+    if (seasonStart) {
+      if (!TIER_SEED[s.tier]) throw new Error('Season start: no seed for tier ' + s.tier + ' (' + ev.playerId + ')');
+      s.rating = TIER_SEED[s.tier];
+      s.effectiveEvidence = 0;
+    }
+
     // Rating/evidence move only when the event explicitly carries them.
-    if (ev.newPowerRating !== undefined) s.rating = ev.newPowerRating;
+    if (!seasonStart && ev.newPowerRating !== undefined) s.rating = ev.newPowerRating;
     // Evidence is the exact quantity; reliability is derived from it. When an
     // event carries both, the exact one wins. Preferring the derived value sent
     // it back through reliability = e / (e + 10) inverted, losing a last bit --
@@ -322,7 +338,8 @@
     // never quite the record. No mathematics changes here: this picks the
     // lossless of two representations of the same number.
     // Approved by Shaun, 18 Sep 2026 (PROJECT_LEDGER.md Open Question 11).
-    if (ev.newEffectiveEvidence !== undefined) {
+    if (seasonStart) { /* set above */ }
+    else if (ev.newEffectiveEvidence !== undefined) {
       s.effectiveEvidence = ev.newEffectiveEvidence;
     } else if (ev.newReliability !== undefined) {
       s.effectiveEvidence = effectiveEvidenceForReliability(ev.newReliability);

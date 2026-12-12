@@ -27,6 +27,8 @@ function meRows(viewer){
     { me: 'player', label: 'My Player', meta: viewer ? viewer.name : 'Not chosen' },
     { me: 'datarange', label: 'Data & Rankings', meta: (typeof dataRange !== 'undefined' && dataRange === 'all') ? 'Full history' : 'Verified data' },
   ];
+  // Which season the app shows, once there is more than one (seasonScope.js).
+  if(typeof seasonsOn === 'function' && seasonsOn()) settings.push({ me: 'season', label: 'Season', meta: seasonScopeLabel() });
   // The Admin screen is lock-gated, not hidden: a locked reader is offered
   // the way to sign in, an unlocked one the tools.
   if(!isUnlocked) settings.push({ me: 'admin', label: 'Admin sign-in' });
@@ -34,7 +36,7 @@ function meRows(viewer){
   // (Shaun, 4 Oct: the top of More, Admin only -- Me is More's successor).
   const admin = isUnlocked ? { title: 'Admin', rows: [
     ...(canSeePredictions() ? [{ me: 'predict', label: 'Predict a Matchup' }] : []),
-    { me: 'admin', label: 'Admin / Manage' },
+    { me: 'admin', label: 'Admin / Manage', meta: typeof seasonStartDue === 'function' && seasonStartDue() ? `Start the ${seasonStartDue()} season` : '' },
   ] } : null;
   const groups = [
     { title: 'You', rows: you },
@@ -89,6 +91,7 @@ function meOpen(which){
   else if(which === 'availability' && viewer) openAvailabilitySheet(viewer.name);
   else if(which === 'notifications') openNotificationsSheet();
   else if(which === 'datarange') openDataRangeSheet();
+  else if(which === 'season') openSeasonSheet();
   else if(which === 'guide') openPowerRatingGuide();
   else if(which === 'about') openAboutPowerRankings();
   else if(which === 'doughnuts') openDoughnutLeaderboard();
