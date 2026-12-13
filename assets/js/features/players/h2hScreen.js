@@ -9,6 +9,61 @@ let h2hPlayerA = null;
 // Share picture: the latest 5, the latest 10, or every game (Shaun, 10 Dec:
 // "I also need a condensed version too with maybe the most recent 5 or 10").
 let h2hPictureSize = '10';
+// Leave out (just for fun; Shaun, 13 Dec: "Add the exclude player into this
+// section as well"): games with these players, or a player of these tiers on
+// the day, in them are left out of the pair's head-to-head.
+let h2hExcludeIds = [];
+let h2hExcludeTiers = [];
+function h2hKept(m){
+  if(!h2hExcludeIds.length && !h2hExcludeTiers.length) return true;
+  const names = [...(m.winners || []), ...(m.losers || [])].filter(n => n !== h2hPlayerA && n !== h2hPlayerB);
+  return !names.some(n => h2hExcludeIds.includes(playerIdFor(n))
+    || (h2hExcludeTiers.length && h2hExcludeTiers.includes(historicalTierOf(n, m.date))));
+}
+function h2hExcludeText(){
+  const list = h2hExcludeIds.map(id => displayNameFor(id)).concat(h2hExcludeTiers.slice().sort().map(t => `Tier ${t}`));
+  if(!list.length) return '';
+  return `no games with ${list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}` : list[0]}`;
+}
+function h2hExcludeHtml(){
+  const chips = h2hExcludeIds.map(id => `<span class="gx-chip">${escapeHtml(displayNameFor(id))}<button type="button" class="gx-chip-x" data-hx-remove="${escapeHtml(id)}" aria-label="Put ${escapeHtml(displayNameFor(id))} back">×</button></span>`).join('');
+  return `<div class="fg-row gx">
+    <div class="gp-head"><label class="fg-label" for="hxPlayer" style="margin:0;">Leave out <span class="gx-fun">just for fun</span></label>
+      ${h2hExcludeIds.length || h2hExcludeTiers.length ? `<button type="button" class="gp-clear-all" id="hxClear">Clear</button>` : ''}</div>
+    <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">Games with these players or tiers in them, on either side, are left out.</div>
+    ${chips ? `<div class="gx-chips">${chips}</div>` : ''}
+    <div class="gx-add"><input id="hxPlayer" list="hxPlayerNames" class="fg-select" placeholder="A player to leave out">
+      <button type="button" class="preset-btn" id="hxAdd">Leave out</button></div>
+    <datalist id="hxPlayerNames">${livePlayerNames().filter(n => n !== h2hPlayerA && n !== h2hPlayerB).map(n => `<option value="${escapeHtml(n)}">`).join('')}</datalist>
+    <div class="gx-tiers" role="group" aria-label="Leave out tiers">${['S', 'A', 'B', 'C'].map(t => `<button type="button" class="gw-chip${h2hExcludeTiers.includes(t) ? ' is-on' : ''}" data-hx-tier="${t}" aria-pressed="${h2hExcludeTiers.includes(t)}">Tier ${t}</button>`).join('')}</div>
+    <div class="section-sub gx-msg" id="hxMsg" role="status"></div>
+  </div>`;
+}
+function wireH2HExclude(){
+  const say = (t) => { const el = document.getElementById('hxMsg'); if(el) el.textContent = t; };
+  const input = document.getElementById('hxPlayer');
+  const addIt = () => {
+    const typed = (input && input.value || '').trim();
+    if(!typed) return;
+    const p = PLAYERS.find(x => x.name.toLowerCase() === typed.toLowerCase());
+    if(!p){ say(`No player called ${typed}.`); return; }
+    if(p.name === h2hPlayerA || p.name === h2hPlayerB){ say(`${p.name} is one of the two being compared.`); return; }
+    const id = playerIdFor(p.name);
+    if(!h2hExcludeIds.includes(id)) h2hExcludeIds = h2hExcludeIds.concat([id]);
+    renderH2H();
+  };
+  const add = document.getElementById('hxAdd');
+  if(add) add.onclick = addIt;
+  if(input) input.onkeydown = (e) => { if(e.key === 'Enter'){ e.preventDefault(); addIt(); } };
+  document.querySelectorAll('[data-hx-remove]').forEach(b => { b.onclick = () => { h2hExcludeIds = h2hExcludeIds.filter(x => x !== b.dataset.hxRemove); renderH2H(); }; });
+  document.querySelectorAll('[data-hx-tier]').forEach(b => { b.onclick = () => {
+    const t = b.dataset.hxTier;
+    h2hExcludeTiers = h2hExcludeTiers.includes(t) ? h2hExcludeTiers.filter(x => x !== t) : h2hExcludeTiers.concat([t]);
+    renderH2H();
+  }; });
+  const clear = document.getElementById('hxClear');
+  if(clear) clear.onclick = () => { h2hExcludeIds = []; h2hExcludeTiers = []; renderH2H(); };
+}
 
 let h2hPlayerB = null;
 
@@ -37,6 +92,7 @@ function renderH2H(){
     <div class="fg-row"><label class="fg-label">Month</label>
       <select id="h2hMonthSelect" class="fg-select"></select>
     </div>
+    ${h2hPlayerB && h2hPlayerB !== H2H_EVERYONE && h2hPlayerA !== h2hPlayerB ? h2hExcludeHtml() : ''}
   </div>`;
 
   if(h2hPlayerB === H2H_EVERYONE){
@@ -136,9 +192,9 @@ function renderH2H(){
   // otherwise met were told they had never played each other.
   const inMonth = (m) => !monthActive || Period.of(m.date) === h2hMonth;
   const opponentMatches = h2hOpponentMatches(h2hPlayerA, h2hPlayerB)
-    .filter(inMonth).sort((a,b)=> a.date < b.date ? 1 : -1);
+    .filter(inMonth).filter(h2hKept).sort((a,b)=> a.date < b.date ? 1 : -1);
   const teammateMatches = h2hTeammateMatches(h2hPlayerA, h2hPlayerB)
-    .filter(inMonth).sort((a,b)=> a.date < b.date ? 1 : -1);
+    .filter(inMonth).filter(h2hKept).sort((a,b)=> a.date < b.date ? 1 : -1);
 
   const headToHead = MatchOutcome.tally(opponentMatches, h2hPlayerA);
   const aWins = headToHead.wins;
@@ -234,6 +290,7 @@ function renderH2H(){
     };
   });
   wireH2HSelects(names);
+  wireH2HExclude();
   wireH2HExport(opponentMatches, teammateMatches, monthActive);
 
   populateMonthSelect(document.getElementById('h2hMonthSelect'), h2hMonth);
@@ -276,7 +333,7 @@ function h2hOpponentRow(m, A, B){
 // ---- Export: the whole head-to-head as text or a picture (Shaun, 1 Nov) ----
 // Exactly what the screen lists, for the month chosen or all time.
 function h2hExportTitle(monthActive){
-  return `${h2hPlayerA} v ${h2hPlayerB} · ${monthActive ? monthLabel(h2hMonth) : 'All time'}`;
+  return `${h2hPlayerA} v ${h2hPlayerB} · ${monthActive ? monthLabel(h2hMonth) : 'All time'}${h2hExcludeText() ? ' · ' + h2hExcludeText() : ''}`;
 }
 
 function h2hResultWord(outcome){
@@ -310,7 +367,7 @@ function h2hExportView(opp, team, monthActive){
   const t = MatchOutcome.tally(opp, A);
   const tone = (o) => o === MatchOutcome.DRAW ? 'draw' : (o === MatchOutcome.WIN ? 'win' : 'loss');
   const view = {
-    title: `${A} v ${B}`, month: monthActive ? monthLabel(h2hMonth) : 'All time',
+    title: `${A} v ${B}`, month: monthActive ? monthLabel(h2hMonth) : 'All time', excluded: h2hExcludeText(),
     score: { a: A, b: B, aWins: t.wins, bWins: t.losses, draws: t.draws, meetings: opp.length },
     rows: opp.map(m => { const r = h2hOpponentRow(m, A, B);
       return { date: h2hShortDate(m.date), teams: r.teams, score: m.score + MatchNote.mark(MatchNote.forMatch(matchNotesState, m.id)), result: r.drew ? 'Drew' : r.result, tone: r.drew ? 'draw' : (r.aWon ? 'win' : 'loss') }; }),
@@ -337,7 +394,7 @@ function h2hPictureViews(full, size){
     const more = full.rows.length - n;
     return [Object.assign({}, full, {
       rows: full.rows.slice(0, n),
-      note: more > 0 ? `Latest ${n} of ${full.rows.length} meetings` : '',
+      note: [more > 0 ? `Latest ${n} of ${full.rows.length} meetings` : '', full.excluded || ''].filter(Boolean).join(' · '),
       teammates: full.teammates ? { summary: full.teammates.summary + ` · ${full.teammates.rows.length} game${full.teammates.rows.length === 1 ? '' : 's'}`, rows: [] } : null,
     })];
   }
@@ -345,7 +402,7 @@ function h2hPictureViews(full, size){
   const items = full.rows.map(r => ({ kind: 'opp', r })).concat(full.teammates ? full.teammates.rows.map(r => ({ kind: 'team', r })) : []);
   const pages = [];
   let page = null, h = 0, i = 0;
-  const open = () => { page = { opp: [], team: [], teamHead: false, first: !pages.length }; h = HEAD + (page.first ? SCORE : 0) + FOOT; pages.push(page); };
+  const open = () => { page = { opp: [], team: [], teamHead: false, first: !pages.length }; h = HEAD + (page.first ? SCORE + (full.excluded ? 56 : 0) : 0) + FOOT; pages.push(page); };
   open();
   while(i < items.length){
     const it = items[i];
@@ -360,7 +417,7 @@ function h2hPictureViews(full, size){
     month: n > 1 ? `${full.month} · ${k + 1}/${n}` : full.month,
     score: pg.first ? full.score : null,
     rows: pg.opp,
-    note: '',
+    note: k === 0 ? (full.excluded || '') : '',
     teammates: pg.team.length ? { heading: 'As teammates', summary: pages.findIndex(x => x.team.length) === k ? full.teammates.summary : '', rows: pg.team } : null,
   }));
 }

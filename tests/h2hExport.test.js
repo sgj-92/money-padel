@@ -155,3 +155,32 @@ maybe('a live link: ?h2h=A,B opens the standings on that pair; Copy link gives i
     assert.deepStrictEqual(app.pageErrors, []);
   } finally { await app.close(); }
 });
+
+// Shaun, 13 Dec: "Add the exclude player into this section as well"
+maybe('Compare › Leave out: games with that player, or tier, on either side are left out of the head-to-head and its picture', async () => {
+  const app = await H.open({ viewport: { width: 390, height: 844 }, mobile: true });
+  try {
+    const r = await app.run(() => {
+      const names = PLAYERS.map((p) => p.name); let best = null;
+      names.forEach((a) => names.forEach((b) => { if (a < b) { const n = h2hOpponentMatches(a, b).length; if (!best || n > best.n) best = { a, b, n }; } }));
+      document.querySelector('#tabrow .tab-btn[data-tab="h2h"]').click();
+      h2hPlayerA = best.a; h2hPlayerB = best.b; h2hMonth = 'all'; renderH2H();
+      // The player who appears most in their meetings.
+      const counts = {};
+      h2hOpponentMatches(best.a, best.b).forEach((m) => [...m.winners, ...m.losers].filter((n) => n !== best.a && n !== best.b).forEach((n) => { counts[n] = (counts[n] || 0) + 1; }));
+      const other = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+      const without = h2hOpponentMatches(best.a, best.b).filter((m) => ![...m.winners, ...m.losers].includes(other)).length;
+      document.getElementById('hxPlayer').value = other;
+      document.getElementById('hxAdd').click();
+      const text = document.getElementById('h2hView').textContent.replace(/\s+/g, ' ');
+      const opp = h2hOpponentMatches(best.a, best.b).filter(h2hKept);
+      const pic = h2hPictureViews(h2hExportView(opp, [], false), '5')[0];
+      return { best, other, without, text, kept: opp.length, note: pic.note, title: h2hExportTitle(false), chip: !!document.querySelector('[data-hx-remove]') };
+    });
+    assert.strictEqual(r.kept, r.without);
+    assert.match(r.text, new RegExp(`${r.without} meetings? as opponents`));
+    assert.ok(r.chip);
+    assert.match(r.note, new RegExp(`no games with ${r.other}`), 'the picture says so');
+    assert.match(r.title, new RegExp(`no games with ${r.other}`), 'and the copied text');
+  } finally { await app.close(); }
+});
