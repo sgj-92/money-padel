@@ -1,0 +1,135 @@
+// ===================== RESULTS: THE DATA ZONE =====================
+// Shaun, 13 Dec: "I think I want a dedicated data centre/zone where we can
+// look at all the previous results, split by player, do head to head
+// comparisons etc. right now it's scattered between: compare players and
+// filtering in played games" -- a sixth bottom tab, Results: Games |
+// Players | Head to head, with each player's games split four ways.
+
+const test = require('node:test');
+const assert = require('node:assert');
+const H = require('./helpers/uiHarness.js');
+const PB = require('../assets/js/domain/matches/playerBreakdown.js');
+
+const maybe = H.available() ? test : test.skip;
+
+const g = (id, date, w, l, extra) => Object.assign({ id, date, winners: w, losers: l }, extra || {});
+const GAMES = [
+  g(1, '2026-10-03', ['S', 'A'], ['J', 'B']),
+  g(2, '2026-10-20', ['S', 'J'], ['A', 'B']),
+  g(3, '2026-11-02', ['A', 'B'], ['S', 'C']),
+  g(4, '2026-11-09', ['S', 'A'], ['J', 'J2'], { outcome: 'draw' }),
+  g(5, '2026-11-12', ['C', 'D'], ['A', 'J']),
+];
+const MO = {
+  WIN: 'win', DRAW: 'draw', LOSS: 'loss',
+  outcomeFor: (m, n) => (m.outcome === 'draw' ? 'draw' : (m.winners.includes(n) ? 'win' : 'loss')),
+};
+const deps = { MatchOutcome: MO, tierAt: (n) => ({ J: 'S', J2: 'S', A: 'A' }[n] || 'B'), monthOf: (d) => d.slice(0, 7), label: (id) => id };
+
+test('a player breakdown: partners, opponents (once each per game), tiers on the day, calendar months', () => {
+  const b = PB.build(GAMES, 'S', deps);
+  assert.deepStrictEqual({ p: b.record.played, w: b.record.wins, d: b.record.draws, l: b.record.losses, pct: b.record.winpct }, { p: 4, w: 2, d: 1, l: 1, pct: 50 });
+  const row = (list, id) => list.find((r) => r.id === id || r.tier === id || r.month === id);
+  assert.deepStrictEqual(b.partners.map((r) => r.id), ['a', 'j', 'c'], 'most played first, then the better win rate');
+  assert.deepStrictEqual([row(b.partners, 'a').played, row(b.partners, 'a').wins, row(b.partners, 'a').draws], [2, 1, 1]);
+  assert.strictEqual(b.partners.reduce((n, r) => n + r.played, 0), b.record.played, 'partner rows add up to the doubles played');
+  assert.deepStrictEqual([row(b.opponents, 'j').played, row(b.opponents, 'j').wins], [2, 1]);
+  assert.deepStrictEqual([row(b.opponents, 'b').played, row(b.opponents, 'b').losses], [3, 1]);
+  assert.deepStrictEqual(b.tiers.map((r) => r.tier), ['S', 'A', 'B'], 'S to C');
+  assert.strictEqual(row(b.tiers, 'S').played, 2, 'two Tier S opponents in one game count once');
+  assert.deepStrictEqual(b.months.map((r) => [r.month, r.played]), [['2026-11', 2], ['2026-10', 2]], 'newest first');
+  assert.deepStrictEqual(PB.build(GAMES, 'Z', deps).record.played, 0);
+});
+
+maybe('Results is a bottom tab of its own: Games | Players | Head to head, and Players keeps the Directory', async () => {
+  const app = await H.open({ now: '2026-12-13T10:00:00.000Z', viewport: { width: 390, height: 844 } });
+  try {
+    const r = await app.run(() => {
+      document.querySelector('.shell-nav-item[data-section="results"]').click();
+      const out = { lands: activeTab, section: activeSection,
+        subnav: [...document.querySelectorAll('#sectionSubnav [data-tab]')].map((b) => b.textContent.trim()),
+        title: document.getElementById('shellSectionTitle').textContent.trim() };
+      goToSection('players');
+      out.players = [...document.querySelectorAll('#sectionSubnav [data-tab]')].map((b) => b.textContent.trim());
+      document.querySelector('#tabrow .tab-btn[data-tab="h2h"]').click();
+      out.h2hSection = activeSection;
+      out.navHighlight = document.querySelector('.shell-nav-item.active').dataset.section;
+      return out;
+    });
+    assert.strictEqual(r.lands, 'games');
+    assert.strictEqual(r.section, 'results');
+    assert.deepStrictEqual(r.subnav, ['Games', 'Players', 'Head to head']);
+    assert.strictEqual(r.title, 'Results');
+    assert.deepStrictEqual(r.players, [], 'the Directory alone: no sub-navigation');
+    assert.strictEqual(r.h2hSection, 'results');
+    assert.strictEqual(r.navHighlight, 'results');
+    assert.deepStrictEqual(app.pageErrors, []);
+  } finally { await app.close(); }
+});
+
+maybe('Results › Players: the headline is the Games record; the shared When and Leave out; rows open Games and Head to head', async () => {
+  const app = await H.open({ now: '2026-12-13T10:00:00.000Z', viewport: { width: 390, height: 844 } });
+  try {
+    const r = await app.run(() => {
+      document.querySelector('#tabrow .tab-btn[data-tab="pstats"]').click();
+      const me = resultsCurrentPlayer();
+      const rec = () => { const el = document.getElementById('prRecord'); return { p: +el.dataset.played, w: +el.dataset.wins, d: +el.dataset.draws, l: +el.dataset.losses }; };
+      const games = (names) => { setGamesPlayerFilter(names); const v = getFilteredGamesViewModel(); return v; };
+      const out = { me, shown: document.getElementById('pstatsView').style.display, all: rec() };
+      const v = games([me]);
+      out.gamesAll = { p: v.record.played, w: v.record.wins, d: v.record.draws, l: v.record.losses };
+      out.parts = [...document.querySelectorAll('#pstatsView .lg-tier-head')].map((b) => b.childNodes[0].textContent.trim());
+      out.overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+
+      // When: one calendar month, set here, is the Games log's When too.
+      resultsFiltersOpen = true; renderPlayerResults();
+      const sel = document.getElementById('prGamesMonthSelect');
+      sel.value = '__months'; sel.dispatchEvent(new Event('change'));
+      out.mode = gamesWhenMode;
+      out.monthRows = document.querySelectorAll('#pstatsView [data-pr-part="months"] tbody tr').length;
+      out.oneMonth = rec();
+      out.gamesOneMonth = games([me]).record.played;
+      out.noGamesIds = !document.getElementById('gamesMonthSelect') || !document.getElementById('pstatsView').querySelector('#gamesMonthSelect');
+      gamesWhenMode = 'period'; gamesMonth = 'all'; gamesMonths = []; renderPlayerResults();
+
+      // Leave out the most-met opponent: against them only, as on Games.
+      const opp = document.querySelector('#pstatsView [data-pr-opponent]').dataset.prOpponent;
+      const met = +document.querySelector(`#pstatsView [data-pr-part="opponents"] tr[data-player="${CSS.escape(opp)}"] td:nth-child(2)`).textContent;
+      document.getElementById('prGxPlayer').value = opp;
+      document.getElementById('prGxAdd').click();
+      out.left = { before: out.all.p, after: rec().p, met, words: document.getElementById('prRecord').textContent.includes(`not against ${opp}`), still: !!document.querySelector(`#pstatsView [data-pr-opponent="${CSS.escape(opp)}"]`) };
+      gamesExcludeIds = []; renderPlayerResults();
+
+      // A partner row opens the Games log for the two of them.
+      const partner = document.querySelector('#pstatsView [data-pr-partner]').dataset.prPartner;
+      const together = +document.querySelector(`#pstatsView [data-pr-part="partners"] tr[data-player="${CSS.escape(partner)}"] td:nth-child(2)`).textContent;
+      document.querySelector(`#pstatsView [data-pr-partner="${CSS.escape(partner)}"]`).click();
+      out.partner = { tab: activeTab, players: gamesPlayerLabels(), together, listed: getFilteredGamesViewModel().games.length };
+
+      // An opponent row opens Head to head on the pair.
+      document.querySelector('#tabrow .tab-btn[data-tab="pstats"]').click();
+      document.querySelector(`#pstatsView [data-pr-opponent="${CSS.escape(opp)}"]`).click();
+      out.h2h = { tab: activeTab, a: h2hPlayerA, b: h2hPlayerB };
+      return out;
+    });
+    assert.strictEqual(r.shown, 'block');
+    assert.ok(r.all.p > 0, 'the viewer-less default player has games');
+    assert.deepStrictEqual(r.all, r.gamesAll, 'the headline is the Games log record for the same player');
+    assert.deepStrictEqual(r.parts,
+      ['Filters', 'With each partner', 'Against each opponent', 'Against each tier', 'Each calendar month']);
+    assert.strictEqual(r.overflow, false);
+    assert.strictEqual(r.mode, 'months');
+    assert.strictEqual(r.monthRows, 1, 'one month chosen, one month row');
+    assert.strictEqual(r.oneMonth.p, r.gamesOneMonth, 'the Games log follows the same When');
+    assert.ok(r.oneMonth.p <= r.all.p);
+    assert.ok(r.noGamesIds, 'no element id is shared with the Games screen');
+    assert.strictEqual(r.left.before - r.left.after, r.left.met, 'every game against them is left out');
+    assert.ok(r.left.words && !r.left.still);
+    assert.strictEqual(r.partner.tab, 'games');
+    assert.strictEqual(r.partner.players.length, 2);
+    assert.strictEqual(r.partner.listed, r.partner.together, 'the Games log lists exactly the games the row counted');
+    assert.deepStrictEqual(r.h2h, { tab: 'h2h', a: r.me, b: r.h2h.b });
+    assert.ok(r.h2h.b);
+    assert.deepStrictEqual(app.pageErrors, []);
+  } finally { await app.close(); }
+});

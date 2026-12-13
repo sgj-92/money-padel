@@ -70,7 +70,7 @@ maybe('the shell: a full rail with the brand and who is viewing at 1200+, a comp
     assert.ok(r.nav[2] >= 200 && r.nav[2] <= 260, `rail width ${r.nav[2]}`);
     assert.deepStrictEqual([r.vertical, r.brand, r.bodyGrid], [true, true, 'grid']);
     assert.match(r.viewer, /Rishi/);
-    assert.deepStrictEqual(r.sections, ['home', 'rankings', 'play', 'players', 'me'], 'the same five as the phone; Admin stays inside Me');
+    assert.deepStrictEqual(r.sections, ['home', 'rankings', 'play', 'results', 'players', 'me'], 'the same six as the phone; Admin stays inside Me');
     // "Who are you?" from the rail: the phone's own picker, and the rail follows.
     await desk.page.click('#railViewer');
     await desk.page.click('#viewerSelectorSheet .viewer-player-btn[data-name="Kaz"]');

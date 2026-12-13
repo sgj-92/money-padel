@@ -124,3 +124,13 @@
 .gx-add .fg-select{ min-width: 0; }
 .gx-tiers{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
 .gx-msg:empty{ display: none; }
+
+/* ---- Results › Players: one player's games, split four ways (13 Dec) ---- */
+.pr-inner{ padding-bottom: 8px; }
+.pr-pick{ margin-bottom: 4px; }
+.pr-games-btn{ width: 100%; margin: 2px 0 6px; }
+.pr-part{ margin: 0 0 10px; }
+.pr-note{ margin: 0 0 2px; font-size: 10.5px; }
+.pr-table td:first-child{ max-width: 0; width: 44%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-link{ background: none; border: 0; padding: 4px 0; min-height: 0 !important; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-decoration-color: rgba(var(--gold-rgb), .45); text-underline-offset: 3px; }
+.pr-more{ width: 100%; margin-top: 6px; }

@@ -171,7 +171,7 @@ maybe('D4: a screen switched to Admin only is hidden by every route — sub-navi
     // Arrange a Game, which no longer offers it.
     assert.strictEqual(r.playLands, 'mygames');
     assert.ok(!r.playModes.includes('Find a game'), `hidden from Arrange a Game: ${r.playModes}`);
-    assert.deepStrictEqual(r.directTap, { activeTab: 'games', findShown: false }, 'a direct route to it is turned away');
+    assert.deepStrictEqual(r.directTap, { activeTab: 'upcoming', findShown: false }, 'a direct route to it is turned away, to the next Play screen');
     // Rankings' primary entries are Power | This Month (Phase 1): with Power
     // hidden it lands on This Month.
     assert.strictEqual(r.rankingsLands, 'summary');

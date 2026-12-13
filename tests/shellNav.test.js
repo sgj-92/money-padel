@@ -28,7 +28,7 @@ function fixtures() {
 const open = (opts) => H.open({ now: NOW, club: { moneypadel_game_requests: fixtures() }, ...(opts || {}) });
 const seg = () => [...document.querySelectorAll('#sectionSubnav .section-subnav-item')].map((b) => b.textContent.trim());
 
-maybe('five tabs -- Home, Rankings, Play, Players, Me -- and no More', async () => {
+maybe('six tabs -- Home, Rankings, Play, Results, Players, Me -- and no More', async () => {
   const app = await open();
   try {
     const r = await app.run(() => ({
@@ -36,7 +36,7 @@ maybe('five tabs -- Home, Rankings, Play, Players, Me -- and no More', async () 
       moreSheet: !!document.getElementById('shellMoreSheet'),
       moreFns: typeof openMoreSheet + typeof closeMoreSheet,
     }));
-    assert.deepStrictEqual(r.tabs, ['home', 'rankings', 'play', 'players', 'me']);
+    assert.deepStrictEqual(r.tabs, ['home', 'rankings', 'play', 'results', 'players', 'me']);
     assert.strictEqual(r.moreSheet, false);
     assert.strictEqual(r.moreFns, 'undefinedundefined');
     assert.deepStrictEqual(app.pageErrors, []);

@@ -65,6 +65,8 @@ function canSee(section){
 const TAB_VISIBILITY_KEY = {
   power: 'power', callouts: 'callouts', findgame: 'findgame', games: 'games',
   players: 'players', wishlist: 'wishlist', upcoming: 'upcoming',
+  // A player's breakdown is their games, counted: hidden with the Games log.
+  pstats: 'games',
   // 'wl', 'summary', 'h2h' and 'manage' have no setting (manage is lock-gated).
 };
 

@@ -1256,7 +1256,7 @@ test('the Directory opens on players, not on a filter form', { skip }, async () 
         viewport: window.innerHeight,
         overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
         sortVisible: !!document.getElementById('playersSortToggle'),
-        compareVisible: /Compare/i.test(document.body.innerText),
+        compareInResults: SECTION_SUBNAV.results.map(i => i.tab).includes('h2h'),
       };
     });
 
@@ -1266,7 +1266,7 @@ test('the Directory opens on players, not on a filter form', { skip }, async () 
       `the first player should be near the top, was ${r.firstRowTop} of ${r.viewport}`);
     assert.strictEqual(r.overflow, false, 'nothing may run off the side at 375px');
     assert.strictEqual(r.sortVisible, true, 'sort stays visible — it is the primary control');
-    assert.strictEqual(r.compareVisible, true, 'Directory / Compare is preserved');
+    assert.strictEqual(r.compareInResults, true, 'Compare (Head to head) lives in Results now (13 Dec)');
     assert.deepStrictEqual(app.pageErrors, []);
   } finally { await app.close(); }
 });

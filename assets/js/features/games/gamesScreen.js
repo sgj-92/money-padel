@@ -89,7 +89,29 @@ function gamesAvailableMonths(){
 // which open the month ticks or the From / To boxes under it. (Worded
 // without "month": the Padel Championships wording would make it "quarter".)
 const GAMES_WHEN_MONTHS = '__months', GAMES_WHEN_RANGE = '__range';
-function gamesWhenHtml(){
+
+// The When and Leave out controls are drawn on more than one Results screen
+// (Games, and a player's breakdown), over the same state. `ctx` says which:
+//   prefix   put before each element id, so two screens never share one
+//   root()   the screen's element, so a screen wires only its own buttons
+//   rerender redraws that screen
+//   focusId  the one player the screen is about (Leave out's "side"), or null
+//   list     the datalist of player names the Leave out box offers
+// With no ctx, the Games screen.
+function gamesFilterCtx(ctx){
+  const c = ctx || {};
+  const prefix = c.prefix || '';
+  return {
+    id: (x) => prefix ? prefix + x.charAt(0).toUpperCase() + x.slice(1) : x,
+    root: (c.root ? c.root() : document.getElementById('gamesView')) || document,
+    rerender: c.rerender || (() => renderGamesTab()),
+    focusId: ('focusId' in c) ? c.focusId : (gamesPlayerIds.length === 1 ? gamesPlayerIds[0] : null),
+    list: c.list || 'gamesPlayerNamesList',
+  };
+}
+
+function gamesWhenHtml(ctx){
+  const k = gamesFilterCtx(ctx);
   const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const mode = gamesWhenMode;
   let body = '';
@@ -98,19 +120,19 @@ function gamesWhenHtml(){
     gamesAvailableMonths().forEach(m => { (byYear[m.split('-')[0]] = byYear[m.split('-')[0]] || []).push(m); });
     body = `<div class="gw-months">${Object.keys(byYear).sort().reverse().map(y => `<div class="gw-year"><span class="gw-year-label">${y}</span>
       <div class="gw-chips">${byYear[y].slice().sort().map(m => `<button type="button" class="gw-chip${gamesMonths.includes(m) ? ' is-on' : ''}" data-gw-month="${m}" aria-pressed="${gamesMonths.includes(m)}">${MON[Number(m.split('-')[1]) - 1]}</button>`).join('')}</div></div>`).join('')}
-      ${gamesMonths.length ? `<button type="button" class="gp-clear-all" id="gwMonthsClear">Clear</button>` : '<div class="section-sub" style="margin:2px 0 0; font-size:10.5px;">Tick as many as you like.</div>'}</div>`;
+      ${gamesMonths.length ? `<button type="button" class="gp-clear-all" id="${k.id('gwMonthsClear')}">Clear</button>` : '<div class="section-sub" style="margin:2px 0 0; font-size:10.5px;">Tick as many as you like.</div>'}</div>`;
   } else {
     // The boxes always say the dates in view (Shaun, 7 Dec: "when June is
     // selected, the boxes should say 1st June to 30th June. Then if the dates
     // are changed, it should switch to 'Custom Dates'").
     const [from, to] = gamesShownDates();
     body = `<div class="gw-range">
-      <label class="gw-field"><span>From</span><input type="date" id="gwFrom" class="fg-select" value="${escapeHtml(from)}"${to ? ` max="${escapeHtml(to)}"` : ''}></label>
-      <label class="gw-field"><span>To</span><input type="date" id="gwTo" class="fg-select" value="${escapeHtml(to)}"${from ? ` min="${escapeHtml(from)}"` : ''}></label>
+      <label class="gw-field"><span>From</span><input type="date" id="${k.id('gwFrom')}" class="fg-select" value="${escapeHtml(from)}"${to ? ` max="${escapeHtml(to)}"` : ''}></label>
+      <label class="gw-field"><span>To</span><input type="date" id="${k.id('gwTo')}" class="fg-select" value="${escapeHtml(to)}"${from ? ` min="${escapeHtml(from)}"` : ''}></label>
     </div>`;
   }
-  return `<div class="fg-row"><label class="fg-label" for="gamesMonthSelect">When</label>
-    <select id="gamesMonthSelect" class="fg-select" data-native="1" aria-label="When"></select>
+  return `<div class="fg-row"><label class="fg-label" for="${k.id('gamesMonthSelect')}">When</label>
+    <select id="${k.id('gamesMonthSelect')}" class="fg-select" data-native="1" aria-label="When"></select>
     ${body ? `<div class="gw-body">${body}</div>` : ''}
   </div>`;
 }
@@ -124,8 +146,11 @@ function gamesShownDates(){
   return [dates[0] || '', localIsoToday()];
 }
 
-function wireGamesWhen(){
-  const sel = document.getElementById('gamesMonthSelect');
+function wireGamesWhen(ctx){
+  const k = gamesFilterCtx(ctx);
+  const $ = (x) => k.root.querySelector('#' + k.id(x));
+  const renderGamesTab = k.rerender;
+  const sel = $('gamesMonthSelect');
   if(!sel) return;
   populateMonthSelect(sel, gamesMonth);
   [[GAMES_WHEN_MONTHS, 'Choose from calendar…'], [GAMES_WHEN_RANGE, 'Custom dates…']].forEach(([v, t]) => {
@@ -151,17 +176,17 @@ function wireGamesWhen(){
     }
     renderGamesTab();
   };
-  document.querySelectorAll('[data-gw-month]').forEach(b => {
+  k.root.querySelectorAll('[data-gw-month]').forEach(b => {
     b.onclick = () => {
       const m = b.dataset.gwMonth;
       gamesMonths = gamesMonths.includes(m) ? gamesMonths.filter(x => x !== m) : gamesMonths.concat([m]);
       renderGamesTab();
     };
   });
-  const clear = document.getElementById('gwMonthsClear');
+  const clear = $('gwMonthsClear');
   if(clear) clear.onclick = () => { gamesMonths = []; renderGamesTab(); };
   // Changing either date makes it Custom dates, from what the boxes showed.
-  const from = document.getElementById('gwFrom'), to = document.getElementById('gwTo');
+  const from = $('gwFrom'), to = $('gwTo');
   const toCustom = () => { const [f, t] = gamesShownDates(); gamesFrom = f; gamesTo = t; gamesWhenMode = 'range'; };
   if(from) from.onchange = () => { toCustom(); gamesFrom = from.value; if(gamesTo && gamesFrom > gamesTo) gamesTo = gamesFrom; renderGamesTab(); };
   if(to) to.onchange = () => { toCustom(); gamesTo = to.value; if(gamesFrom && gamesTo < gamesFrom) gamesFrom = gamesTo; renderGamesTab(); };
@@ -173,60 +198,66 @@ function gamesFilterSummary(typeOptions){
 }
 
 // "without Jermaine, Tier S opponents" -- the Leave out filter in words.
-function gamesExcludeText(){
+function gamesExcludeText(ctx){
+  const focusOne = gamesFilterCtx(ctx).focusId !== null;
   const list = gamesExcludeIds.map(id => displayNameFor(id)).concat(gamesExcludeTiers.slice().sort().map(t => `Tier ${t}`));
   if(!list.length) return '';
   const words = list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}` : list[0];
-  if(gamesPlayerIds.length !== 1 || gamesExcludeSide === 'any') return `no games with ${words}`;
+  if(!focusOne || gamesExcludeSide === 'any') return `no games with ${words}`;
   return gamesExcludeSide === 'with' ? `not partnered with ${words}` : `not against ${words}`;
 }
 
 // Leave out (Shaun, 10 Dec, "just for fun": "what Shaun's record is when he
 // doesn't play games against Jermaine").
-function gamesExcludeHtml(){
-  const focus = gamesFocusName();
+function gamesExcludeHtml(ctx){
+  const k = gamesFilterCtx(ctx);
+  const focus = k.focusId !== null ? displayNameFor(k.focusId) : null;
   const chips = gamesExcludeIds.map(id => `<span class="gx-chip">${escapeHtml(displayNameFor(id))}<button type="button" class="gx-chip-x" data-gx-remove="${escapeHtml(id)}" aria-label="Put ${escapeHtml(displayNameFor(id))} back">×</button></span>`).join('');
   return `<div class="fg-row gx">
-    <div class="gp-head"><label class="fg-label" for="gxPlayer" style="margin:0;">Leave out <span class="gx-fun">just for fun</span></label>
-      ${gamesExcludeIds.length || gamesExcludeTiers.length ? `<button type="button" class="gp-clear-all" id="gxClear">Clear</button>` : ''}</div>
+    <div class="gp-head"><label class="fg-label" for="${k.id('gxPlayer')}" style="margin:0;">Leave out <span class="gx-fun">just for fun</span></label>
+      ${gamesExcludeIds.length || gamesExcludeTiers.length ? `<button type="button" class="gp-clear-all" id="${k.id('gxClear')}">Clear</button>` : ''}</div>
     <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">${focus ? `Games where these were in ${escapeHtml(focus)}’s match are left out of the list and the record.` : 'Games with these players or tiers in them are left out.'}</div>
     ${chips ? `<div class="gx-chips">${chips}</div>` : ''}
-    <div class="gx-add"><input id="gxPlayer" list="gamesPlayerNamesList" class="fg-select" placeholder="A player to leave out">
-      <button type="button" class="preset-btn" id="gxAdd">Leave out</button></div>
+    <div class="gx-add"><input id="${k.id('gxPlayer')}" list="${k.list}" class="fg-select" placeholder="A player to leave out">
+      <button type="button" class="preset-btn" id="${k.id('gxAdd')}">Leave out</button></div>
     <div class="gx-tiers" role="group" aria-label="Leave out tiers">${['S', 'A', 'B', 'C'].map(t => `<button type="button" class="gw-chip${gamesExcludeTiers.includes(t) ? ' is-on' : ''}" data-gx-tier="${t}" aria-pressed="${gamesExcludeTiers.includes(t)}">Tier ${t}</button>`).join('')}</div>
-    ${focus ? `<select id="gxSide" class="fg-select" aria-label="Which side">
+    ${focus ? `<select id="${k.id('gxSide')}" class="fg-select" aria-label="Which side">
       <option value="against"${gamesExcludeSide === 'against' ? ' selected' : ''}>Against ${escapeHtml(focus)}</option>
       <option value="with"${gamesExcludeSide === 'with' ? ' selected' : ''}>As ${escapeHtml(focus)}’s partner</option>
       <option value="any"${gamesExcludeSide === 'any' ? ' selected' : ''}>Either side</option>
     </select>` : ''}
-    <div class="section-sub gx-msg" id="gxMsg" role="status"></div>
+    <div class="section-sub gx-msg" id="${k.id('gxMsg')}" role="status"></div>
   </div>`;
 }
 
-function wireGamesExclude(){
-  const say = (t) => { const el = document.getElementById('gxMsg'); if(el) el.textContent = t; };
-  const add = document.getElementById('gxAdd'), input = document.getElementById('gxPlayer');
+function wireGamesExclude(ctx){
+  const k = gamesFilterCtx(ctx);
+  const $ = (x) => k.root.querySelector('#' + k.id(x));
+  const renderGamesTab = k.rerender;
+  const say = (t) => { const el = $('gxMsg'); if(el) el.textContent = t; };
+  const add = $('gxAdd'), input = $('gxPlayer');
   const addIt = () => {
     const typed = (input.value || '').trim();
     if(!typed) return;
     const p = PLAYERS.find(x => x.name.toLowerCase() === typed.toLowerCase());
     if(!p){ say(`No player called ${typed}.`); return; }
     const id = playerIdFor(p.name);
-    if(gamesPlayerIds.includes(id)){ say(`${p.name} is chosen above — take them out there first.`); return; }
+    if(gamesPlayerIds.includes(id) && !ctx){ say(`${p.name} is chosen above — take them out there first.`); return; }
+    if(k.focusId !== null && String(k.focusId).toLowerCase() === String(id).toLowerCase()){ say(`${p.name} is the player these results are about.`); return; }
     if(!gamesExcludeIds.includes(id)) gamesExcludeIds = gamesExcludeIds.concat([id]);
     renderGamesTab();
   };
   if(add) add.onclick = addIt;
   if(input) input.onkeydown = (e) => { if(e.key === 'Enter'){ e.preventDefault(); addIt(); } };
-  document.querySelectorAll('[data-gx-remove]').forEach(b => { b.onclick = () => { gamesExcludeIds = gamesExcludeIds.filter(x => x !== b.dataset.gxRemove); renderGamesTab(); }; });
-  document.querySelectorAll('[data-gx-tier]').forEach(b => { b.onclick = () => {
+  k.root.querySelectorAll('[data-gx-remove]').forEach(b => { b.onclick = () => { gamesExcludeIds = gamesExcludeIds.filter(x => x !== b.dataset.gxRemove); renderGamesTab(); }; });
+  k.root.querySelectorAll('[data-gx-tier]').forEach(b => { b.onclick = () => {
     const t = b.dataset.gxTier;
     gamesExcludeTiers = gamesExcludeTiers.includes(t) ? gamesExcludeTiers.filter(x => x !== t) : gamesExcludeTiers.concat([t]);
     renderGamesTab();
   }; });
-  const side = document.getElementById('gxSide');
+  const side = $('gxSide');
   if(side) side.onchange = () => { gamesExcludeSide = side.value; renderGamesTab(); };
-  const clear = document.getElementById('gxClear');
+  const clear = $('gxClear');
   if(clear) clear.onclick = () => { gamesExcludeIds = []; gamesExcludeTiers = []; renderGamesTab(); };
 }
 

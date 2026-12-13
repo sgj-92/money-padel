@@ -29,13 +29,20 @@ const SECTION_SUBNAV = {
   ],
   play: [
     { tab: 'findgame', label: 'Find Game' },
-    { tab: 'games', label: 'Games' },
     { tab: 'upcoming', label: 'Upcoming' },
     { tab: 'wishlist', label: 'Requests' },
   ],
+  // Results (Shaun, 13 Dec: "a dedicated data centre/zone where we can look
+  // at all the previous results, split by player, do head to head
+  // comparisons"): the Games log, each player's breakdown and Head to head,
+  // under one bottom tab, sharing the When and Leave out filters.
+  results: [
+    { tab: 'games', label: 'Games' },
+    { tab: 'pstats', label: 'Players' },
+    { tab: 'h2h', label: 'Head to head' },
+  ],
   players: [
     { tab: 'players', label: 'Directory' },
-    { tab: 'h2h', label: 'Compare' },
   ],
 };
 
@@ -64,7 +71,7 @@ Object.keys(SECTION_SUBNAV).forEach(sec=>{
 RANKINGS_MORE_TABLES.forEach(item=>{ if(item.tab) TAB_TO_SECTION[item.tab] = 'rankings'; });
 TAB_TO_SECTION.manage = 'me';
 
-const SECTION_LABELS = { home:'Home', rankings:'Rankings', play:'Play', players:'Players', me:'Me' };
+const SECTION_LABELS = { home:'Home', rankings:'Rankings', play:'Play', results:'Results', players:'Players', me:'Me' };
 
 // Screens the shell draws over the app -- Me, and Play's My Games and Club
 // (Phase 2). Each has its own view and a body class that hides the app's
@@ -456,6 +463,7 @@ function buildShellDom(){
     { section: 'home', label: 'Home', icon: 'home' },
     { section: 'rankings', label: 'Rankings', icon: 'rankings' },
     { section: 'play', label: 'Play', icon: 'play' },
+    { section: 'results', label: 'Results', icon: 'results' },
     { section: 'players', label: 'Players', icon: 'players' },
     { section: 'me', label: 'Me', icon: 'me' },
   ];

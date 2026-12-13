@@ -1451,7 +1451,7 @@ function applyTabVisibility(){
       document.querySelectorAll('#tabrow .tab-btn').forEach(b=>b.classList.remove('active'));
       const wlBtn = document.querySelector('#tabrow .tab-btn[data-tab="wl"]');
       if(wlBtn) wlBtn.classList.add('active');
-      ['calloutsView','playersView','findGameView','manageView','gamesView','h2hView','wishlistView','upcomingView'].forEach(id=>{
+      ['calloutsView','playersView','findGameView','manageView','gamesView','h2hView','pstatsView','wishlistView','upcomingView'].forEach(id=>{
         const el = document.getElementById(id); if(el) el.style.display = 'none';
       });
       const listEl = document.getElementById('list'); if(listEl) listEl.style.display = 'block';
@@ -1516,10 +1516,11 @@ document.querySelectorAll('#tabrow .tab-btn').forEach(b=>{
     const isManage = activeTab === 'manage';
     const isGames = activeTab === 'games';
     const isH2H = activeTab === 'h2h';
+    const isPstats = activeTab === 'pstats';
     const isWishlist = activeTab === 'wishlist';
     const isUpcoming = activeTab === 'upcoming';
     const isSummary = activeTab === 'summary';
-    const isListView = !isCallouts && !isPlayers && !isFindGame && !isManage && !isGames && !isH2H && !isWishlist && !isUpcoming && !isSummary;
+    const isListView = !isCallouts && !isPlayers && !isFindGame && !isManage && !isGames && !isH2H && !isPstats && !isWishlist && !isUpcoming && !isSummary;
 
     document.getElementById('tierbar').style.display = isListView ? 'flex' : 'none';
     document.getElementById('searchWrap').style.display = (isListView || isPlayers) ? 'block' : 'none';
@@ -1535,6 +1536,7 @@ document.querySelectorAll('#tabrow .tab-btn').forEach(b=>{
     document.getElementById('manageView').style.display = isManage ? 'block' : 'none';
     document.getElementById('gamesView').style.display = isGames ? 'block' : 'none';
     document.getElementById('h2hView').style.display = isH2H ? 'block' : 'none';
+    document.getElementById('pstatsView').style.display = isPstats ? 'block' : 'none';
     document.getElementById('wishlistView').style.display = isWishlist ? 'block' : 'none';
     document.getElementById('upcomingView').style.display = isUpcoming ? 'block' : 'none';
     document.getElementById('summaryView').style.display = isSummary ? 'block' : 'none';
@@ -1547,6 +1549,7 @@ document.querySelectorAll('#tabrow .tab-btn').forEach(b=>{
       manage: 'Add results going forward and tag who\'s active — everything above recalculates instantly',
       games: 'Every game, newest first — pending ones need approval before they count',
       h2h: 'Pick two players and see their full history, as opponents and as teammates',
+      pstats: 'One player\'s games, split by partner, opponent, tier and month',
       wishlist: 'Propose a game — once all four players confirm, it moves to Upcoming',
       upcoming: 'Games everyone has confirmed they\'re in for',
       summary: 'A monthly awards recap, built from the same data as everywhere else — copy it straight into WhatsApp',
@@ -1562,6 +1565,7 @@ document.querySelectorAll('#tabrow .tab-btn').forEach(b=>{
       manage: 'This data is shared — anyone who opens this artifact sees the same games and tags. Ratings, tiers, and every suggestion above recompute from scratch the moment you add a game or change a tag.',
       games: 'Editing or deleting a game recalculates every rating instantly. Every change is recorded against whoever the app currently has you signed in as — the player shown in the header, which you can change from the Add a game panel.',
       h2h: 'Opponent record only counts matches where the two were on opposite teams; teammate record only counts matches where they played together.',
+      pstats: 'Every approved game the player was in, under the When and Leave out filters (shared with Games). A draw counts as played but not won, so win rate is wins over games played. Partner rows add up to the doubles played; a game counts once against each opponent and once against each tier among them, as tiers were on the day, so those rows can add up to more.',
       wishlist: 'Anyone can propose a game. Each of the four named players confirms it themselves from their own player profile — once all four are in, it moves to the Upcoming tab automatically.',
       upcoming: 'A game arrives here either by all four players confirming a request, or by an admin agreeing it directly — from Requests, or straight off a prediction. Date, time and venue can stay TBC until they are known. Once it has been played, "Add result" carries the same players into the Games form so nobody types them twice, and submitting the result clears it from here: there is one record of the game, in Games, not two.',
       summary: 'Points: 3 for a win, 1 for a draw. "Hardest games" is average opponent strength that month, scaled down by 300 for a friendlier number. "Doughnuts" are sets lost 0-6 or similar. Player of the Month is chosen by the group from Admin\'s shortlist of the month\'s strongest cases.',
@@ -1647,7 +1651,7 @@ function drawFirstScreen(){
 // themselves know their own containers.
 const TAB_VIEW_ID = {
   power: 'list', wl: 'list', summary: 'summaryView', players: 'playersView',
-  games: 'gamesView', h2h: 'h2hView', callouts: 'calloutsView',
+  games: 'gamesView', h2h: 'h2hView', pstats: 'pstatsView', callouts: 'calloutsView',
   wishlist: 'wishlistView', upcoming: 'upcomingView', manage: 'manageView',
   findgame: 'findGameView',
 };
@@ -1704,6 +1708,7 @@ function renderActiveTab(){
     else if(activeTab === 'manage') renderManage();
     else if(activeTab === 'games') renderGamesTab();
     else if(activeTab === 'h2h') renderH2H();
+    else if(activeTab === 'pstats') renderPlayerResults();
     else if(activeTab === 'wishlist') renderWishlist();
     else if(activeTab === 'upcoming') renderUpcoming();
     else if(activeTab === 'summary') renderSummary();
