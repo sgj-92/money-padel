@@ -133,3 +133,71 @@ maybe('Results › Players: the headline is the Games record; the shared When an
     assert.deepStrictEqual(app.pageErrors, []);
   } finally { await app.close(); }
 });
+
+// Shaun, 14 Dec: "On each section that shows results, allow me to see the
+// last 5, 10 results etc or even a show X number of results filter".
+const GF = require('../assets/js/domain/matches/gamesFilter.js');
+test('Show the latest N: the newest N of what the other filters leave', () => {
+  const deps = { gameTypeOf: () => null, toId: (n) => n, GameType: null };
+  const ids = (f) => GF.apply(GAMES, f, deps).games.map((m) => m.id);
+  assert.deepStrictEqual(ids({ last: 2 }), [5, 4]);
+  assert.deepStrictEqual(ids({ playerIds: ['S'], last: 3 }), [4, 3, 2], 'the player\'s newest three, not the club\'s');
+  assert.deepStrictEqual(ids({ last: 0 }).length, 5);
+  assert.deepStrictEqual(ids({ last: 99 }).length, 5);
+});
+
+maybe('Show: one setting for Games, Players and Head to head; a number of your own; the words say it', async () => {
+  const app = await H.open({ now: '2026-12-14T10:00:00.000Z', viewport: { width: 390, height: 844 } });
+  try {
+    const r = await app.run(() => {
+      const out = {};
+      document.querySelector('#tabrow .tab-btn[data-tab="games"]').click();
+      gamesFiltersOpen = true; setGamesPlayerFilter([]); renderGamesTab();
+      out.allGames = getFilteredGamesViewModel().games.length;
+      const sel = document.getElementById('gamesLastSelect');
+      out.options = [...sel.options].map((o) => o.textContent);
+      sel.value = '5'; sel.dispatchEvent(new Event('change'));
+      out.games5 = { listed: document.querySelectorAll('#gamesView .game-card-clickable').length, summary: gamesFilterSummary(getFilteredGamesViewModel().typeOptions) };
+
+      // A number of your own.
+      const s2 = document.getElementById('gamesLastSelect');
+      s2.value = 'custom'; s2.dispatchEvent(new Event('change'));
+      const input = document.getElementById('gamesLastInput');
+      input.value = '7'; input.dispatchEvent(new Event('change'));
+      out.custom = { n: resultsLastN, listed: document.querySelectorAll('#gamesView .game-card-clickable').length, stillCustom: document.getElementById('gamesLastSelect').value };
+
+      // Players: the same 7, of that player's games.
+      document.querySelector('#tabrow .tab-btn[data-tab="pstats"]').click();
+      resultsFiltersOpen = true; renderPlayerResults();
+      out.players = { played: +document.getElementById('prRecord').dataset.played, select: document.getElementById('prGamesLastSelect').value,
+        words: document.getElementById('prRecord').textContent.includes('latest 7') };
+
+      // Head to head: the pair the player met most, latest 2.
+      const opp = document.querySelector('#pstatsView [data-pr-opponent]').dataset.prOpponent;
+      h2hPlayerA = resultsCurrentPlayer(); h2hPlayerB = opp; h2hMonth = 'all';
+      resultsLastN = 0; resultsLastCustom = false;
+      document.querySelector('#tabrow .tab-btn[data-tab="h2h"]').click();
+      const before = document.querySelectorAll('#h2hView .h2h-list')[0].querySelectorAll('.h2h-row').length;
+      const hs = document.getElementById('h2hGamesLastSelect');
+      hs.value = 'custom'; hs.dispatchEvent(new Event('change'));
+      const hi = document.getElementById('h2hGamesLastInput'); hi.value = '1'; hi.dispatchEvent(new Event('change'));
+      out.h2h = { before, after: document.querySelectorAll('#h2hView .h2h-list')[0].querySelectorAll('.h2h-row').length,
+        note: document.getElementById('h2hMeetings').textContent.trim(), month: h2hExportView(h2hLatest(h2hOpponentMatches(h2hPlayerA, h2hPlayerB)), [], false).month };
+      resultsLastN = 0; resultsLastCustom = false;
+      return out;
+    });
+    assert.deepStrictEqual(r.options, ['Every game', 'Latest 5', 'Latest 10', 'Latest 20', 'Latest 50', 'Choose a number…']);
+    assert.ok(r.allGames > 7);
+    assert.strictEqual(r.games5.listed, 5);
+    assert.ok(r.games5.summary.includes('latest 5'), r.games5.summary);
+    assert.deepStrictEqual(r.custom, { n: 7, listed: 7, stillCustom: 'custom' });
+    assert.ok(r.players.played > 0 && r.players.played <= 7);
+    assert.strictEqual(r.players.select, 'custom');
+    assert.ok(r.players.words);
+    assert.ok(r.h2h.before >= 2, `the pair met ${r.h2h.before} times`);
+    assert.strictEqual(r.h2h.after, 1);
+    assert.strictEqual(r.h2h.note, `Latest 1 of ${r.h2h.before} meetings as opponents`);
+    assert.ok(r.h2h.month.includes('latest 1'), 'the picture says so');
+    assert.deepStrictEqual(app.pageErrors, []);
+  } finally { await app.close(); }
+});

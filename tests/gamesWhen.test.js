@@ -49,7 +49,7 @@ maybe('Games › When: Months ticks several months, Dates sets a range; the list
     });
     assert.strictEqual(r.opts[0], 'All time');
     assert.deepStrictEqual(r.opts.slice(-2), ['Choose from calendar…', 'Custom dates…'], 'one dropdown: the periods, then calendar and dates (Shaun, 7 Dec)');
-    assert.deepStrictEqual(r.one, { selects: 2, shows: 'Custom dates…' }, 'When and Game type: no second When control');
+    assert.deepStrictEqual(r.one, { selects: 3, shows: 'Custom dates…' }, 'When, Show and Game type: no second When control');
     assert.deepStrictEqual(r.afterOne.ticked, [r.m1], 'starts on the latest month with games');
     assert.deepStrictEqual(r.both.ticked, [r.m1, r.m2].sort());
     assert.strictEqual(r.both.n, r.both.want);

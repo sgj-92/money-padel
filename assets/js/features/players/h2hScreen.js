@@ -92,7 +92,7 @@ function renderH2H(){
     <div class="fg-row"><label class="fg-label">Month</label>
       <select id="h2hMonthSelect" class="fg-select"></select>
     </div>
-    ${h2hPlayerB && h2hPlayerB !== H2H_EVERYONE && h2hPlayerA !== h2hPlayerB ? h2hExcludeHtml() : ''}
+    ${h2hPlayerB && h2hPlayerB !== H2H_EVERYONE && h2hPlayerA !== h2hPlayerB ? gamesLastHtml(H2H_LAST_CTX) + h2hExcludeHtml() : ''}
   </div>`;
 
   if(h2hPlayerB === H2H_EVERYONE){
@@ -191,10 +191,13 @@ function renderH2H(){
   // was not a meeting at all: two players who had drawn once and never
   // otherwise met were told they had never played each other.
   const inMonth = (m) => !monthActive || Period.of(m.date) === h2hMonth;
-  const opponentMatches = h2hOpponentMatches(h2hPlayerA, h2hPlayerB)
+  const opponentAll = h2hOpponentMatches(h2hPlayerA, h2hPlayerB)
     .filter(inMonth).filter(h2hKept).sort((a,b)=> a.date < b.date ? 1 : -1);
-  const teammateMatches = h2hTeammateMatches(h2hPlayerA, h2hPlayerB)
+  const teammateAll = h2hTeammateMatches(h2hPlayerA, h2hPlayerB)
     .filter(inMonth).filter(h2hKept).sort((a,b)=> a.date < b.date ? 1 : -1);
+  // Show (14 Dec): the newest N meetings, and the newest N games together.
+  const opponentMatches = h2hLatest(opponentAll);
+  const teammateMatches = h2hLatest(teammateAll);
 
   const headToHead = MatchOutcome.tally(opponentMatches, h2hPlayerA);
   const aWins = headToHead.wins;
@@ -209,7 +212,7 @@ function renderH2H(){
       <b style="color:${aWins>bWins?'var(--gold-bright)':'var(--text)'};">${h2hPlayerA} ${aWins}</b>
       <span style="color:var(--text-dim); margin:0 6px;">–</span>${h2hDraws ? `<span style="color:var(--text-dim); font-size:13px;">${h2hDraws} drawn</span><span style="color:var(--text-dim); margin:0 6px;">–</span>` : ''}
       <b style="color:${bWins>aWins?'var(--gold-bright)':'var(--text)'};">${bWins} ${h2hPlayerB}</b>
-      <div style="font-size:11px; color:var(--text-dim); margin-top:4px;">${opponentMatches.length} meeting${opponentMatches.length===1?'':'s'} as opponents</div>
+      <div style="font-size:11px; color:var(--text-dim); margin-top:4px;" id="h2hMeetings">${h2hLatestNote(opponentMatches, opponentAll, 'meeting', 'meetings')} as opponents</div>
       <div class="h2h-export">
         <button type="button" class="preset-btn" id="h2hCopy">Copy results</button>
         <button type="button" class="preset-btn" id="h2hPicture">Share picture</button>
@@ -243,7 +246,7 @@ function renderH2H(){
     const together = MatchOutcome.tally(teammateMatches, h2hPlayerA);
     const partnership = PARTNERSHIPS.find(p=> p.pair.includes(h2hPlayerA) && p.pair.includes(h2hPlayerB));
     html += `<div class="matchup-vs" style="padding:10px;">
-      <b>${together.wins}-${together.losses}${together.draws ? `-${together.draws}` : ''}</b> together${together.draws ? ` <span style="color:var(--text-dim); font-size:11px;">(W-L-D)</span>` : ''}${partnership ? ` · <span class="${partnership.avg_overperf>3?'perf-pos':(partnership.avg_overperf<-3?'perf-neg':'')}">${partnership.avg_overperf>=0?'+':''}${partnership.avg_overperf}% chemistry</span>` : ''}
+      <b>${together.wins}-${together.losses}${together.draws ? `-${together.draws}` : ''}</b> together${teammateMatches.length < teammateAll.length ? ` <span style="color:var(--text-dim); font-size:11px;" id="h2hTogetherLatest">· latest ${teammateMatches.length} of ${teammateAll.length}</span>` : ''}${together.draws ? ` <span style="color:var(--text-dim); font-size:11px;">(W-L-D)</span>` : ''}${partnership ? ` · <span class="${partnership.avg_overperf>3?'perf-pos':(partnership.avg_overperf<-3?'perf-neg':'')}">${partnership.avg_overperf>=0?'+':''}${partnership.avg_overperf}% chemistry</span>` : ''}
     </div>`;
     html += `<div class="callout-card h2h-list">` + teammateMatches.map(m => {
       const sides = MatchOutcome.sidesFor(m, h2hPlayerA);
@@ -291,6 +294,7 @@ function renderH2H(){
   });
   wireH2HSelects(names);
   wireH2HExclude();
+  wireGamesLast(H2H_LAST_CTX);
   wireH2HExport(opponentMatches, teammateMatches, monthActive);
 
   populateMonthSelect(document.getElementById('h2hMonthSelect'), h2hMonth);
@@ -298,6 +302,14 @@ function renderH2H(){
     h2hMonth = e.target.value;
     renderH2H();
   });
+}
+
+// The Show control on Head to head: the same setting as Games and Players.
+const H2H_LAST_CTX = { prefix: 'h2h', root: () => document.getElementById('h2hView'), rerender: () => renderH2H() };
+function h2hLatest(list){ return resultsLastN > 0 ? list.slice(0, resultsLastN) : list; }
+function h2hLatestNote(shown, all, one, many){
+  if(shown.length < all.length) return `Latest ${shown.length} of ${all.length} ${many}`;
+  return `${all.length} ${all.length === 1 ? one : many}`;
 }
 
 function wireH2HSelects(names){
@@ -367,7 +379,7 @@ function h2hExportView(opp, team, monthActive){
   const t = MatchOutcome.tally(opp, A);
   const tone = (o) => o === MatchOutcome.DRAW ? 'draw' : (o === MatchOutcome.WIN ? 'win' : 'loss');
   const view = {
-    title: `${A} v ${B}`, month: monthActive ? monthLabel(h2hMonth) : 'All time', excluded: h2hExcludeText(),
+    title: `${A} v ${B}`, month: (monthActive ? monthLabel(h2hMonth) : 'All time') + (resultsLastN > 0 ? ` · latest ${resultsLastN}` : ''), excluded: h2hExcludeText(),
     score: { a: A, b: B, aWins: t.wins, bWins: t.losses, draws: t.draws, meetings: opp.length },
     rows: opp.map(m => { const r = h2hOpponentRow(m, A, B);
       return { date: h2hShortDate(m.date), teams: r.teams, score: m.score + MatchNote.mark(MatchNote.forMatch(matchNotesState, m.id)), result: r.drew ? 'Drew' : r.result, tone: r.drew ? 'draw' : (r.aWon ? 'win' : 'loss') }; }),

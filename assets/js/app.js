@@ -1106,6 +1106,11 @@ let gamesTo = '';
 let gamesExcludeIds = [];
 let gamesExcludeTiers = [];
 let gamesExcludeSide = 'against';
+// Show (Shaun, 14 Dec: "allow me to see the last 5, 10 results etc or even a
+// show X number of results filter"): the newest N games after every other
+// filter, 0 for all of them. One setting for every Results screen.
+let resultsLastN = 0;
+let resultsLastCustom = false;
 // Tier composition of the four players on the day: 'all', 'cat:ALL_A',
 // 'match:AB vs BB', and so on. Layers with Month and Player rather than
 // replacing either.

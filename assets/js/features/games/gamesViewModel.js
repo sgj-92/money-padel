@@ -18,6 +18,7 @@ function gamesFilterState(){
   const f = { month: gamesMonth, type: gamesType, playerIds: gamesPlayerIds.slice() };
   if(gamesWhenMode === 'months' && gamesMonths.length){ f.month = 'all'; f.months = gamesMonths.slice(); }
   if(gamesWhenMode === 'range' && (gamesFrom || gamesTo)){ f.month = 'all'; f.from = gamesFrom; f.to = gamesTo; }
+  if(resultsLastN > 0) f.last = resultsLastN;
   if(gamesExcludeIds.length || gamesExcludeTiers.length) f.exclude = { playerIds: gamesExcludeIds.slice(), tiers: gamesExcludeTiers.slice(), side: gamesExcludeSide };
   return f;
 }

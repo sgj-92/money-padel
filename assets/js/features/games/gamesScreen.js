@@ -192,9 +192,45 @@ function wireGamesWhen(ctx){
   if(to) to.onchange = () => { toCustom(); gamesTo = to.value; if(gamesFrom && gamesTo < gamesFrom) gamesFrom = gamesTo; renderGamesTab(); };
 }
 
+// Show: every game, or only the newest N (Shaun, 14 Dec). Drawn on Games,
+// Players and Head to head over the one setting (resultsLastN).
+const RESULTS_LAST_PRESETS = [5, 10, 20, 50];
+function resultsLastText(){
+  return resultsLastN > 0 ? `latest ${resultsLastN}` : '';
+}
+function gamesLastHtml(ctx){
+  const k = gamesFilterCtx(ctx);
+  const custom = resultsLastCustom || (resultsLastN > 0 && !RESULTS_LAST_PRESETS.includes(resultsLastN));
+  const want = custom ? 'custom' : String(resultsLastN || 0);
+  const opts = [['0', 'Every game']].concat(RESULTS_LAST_PRESETS.map(n => [String(n), `Latest ${n}`])).concat([['custom', 'Choose a number…']]);
+  return `<div class="fg-row gl"><label class="fg-label" for="${k.id('gamesLastSelect')}">Show</label>
+    <div class="gl-pick"><select id="${k.id('gamesLastSelect')}" class="fg-select" data-native="1" aria-label="Show">
+      ${opts.map(([v, t]) => `<option value="${v}"${v === want ? ' selected' : ''}>${t}</option>`).join('')}
+    </select>
+    ${custom ? `<label class="gl-n"><span>Latest</span><input type="number" inputmode="numeric" min="1" step="1" id="${k.id('gamesLastInput')}" class="fg-select" value="${resultsLastN > 0 ? resultsLastN : ''}" aria-label="How many games"></label>` : ''}</div>
+  </div>`;
+}
+function wireGamesLast(ctx){
+  const k = gamesFilterCtx(ctx);
+  const $ = (x) => k.root.querySelector('#' + k.id(x));
+  const sel = $('gamesLastSelect');
+  if(sel) sel.onchange = () => {
+    if(sel.value === 'custom'){ resultsLastCustom = true; if(!resultsLastN) resultsLastN = 15; }
+    else { resultsLastCustom = false; resultsLastN = Number(sel.value) || 0; }
+    k.rerender();
+  };
+  const input = $('gamesLastInput');
+  if(input) input.onchange = () => {
+    const n = Math.floor(Number(input.value));
+    resultsLastN = n > 0 ? n : 0;
+    if(!resultsLastN) resultsLastCustom = false;
+    k.rerender();
+  };
+}
+
 function gamesFilterSummary(typeOptions){
   const playerPart = PlayerFilter.summary(gamesPlayerLabels()) || 'All players';
-  return [gamesMonthText(), playerPart, gamesTypeLabel(typeOptions)].concat(gamesExcludeText() ? [gamesExcludeText()] : []).map(escapeHtml).join(' · ');
+  return [gamesMonthText(), playerPart, gamesTypeLabel(typeOptions)].concat(gamesExcludeText() ? [gamesExcludeText()] : []).concat(resultsLastText() ? [resultsLastText()] : []).map(escapeHtml).join(' · ');
 }
 
 // "without Jermaine, Tier S opponents" -- the Leave out filter in words.
@@ -279,6 +315,7 @@ function gamesRecordHtml(rec, typeOptions){
     .concat(gamesType === 'all' ? [] : [gamesTypeLabel(typeOptions)])
     .concat([gamesMonthText()])
     .concat(gamesExcludeText() ? [gamesExcludeText()] : [])
+    .concat(resultsLastText() ? [resultsLastText()] : [])
     .map(escapeHtml).join(' · ');
   const attrs = `data-played="${rec.played}" data-wins="${rec.wins}" data-draws="${rec.draws}" data-losses="${rec.losses}"`;
   if(!rec.played){
@@ -347,7 +384,7 @@ function gamesPictureView(vm, page, pages){
   return {
     title: focus ? `${focus}'s games` : names.length ? `Games with ${PlayerFilter.summary(names)}` : 'Games played',
     month: gamesMonthText(),
-    context: [gamesType === 'all' ? 'All game types' : gamesTypeLabel(vm.typeOptions), gamesMonthText()].concat(gamesExcludeText() ? [gamesExcludeText()] : []).concat(of > 1 ? [`${p + 1} of ${of}`] : []).join(' · '),
+    context: [gamesType === 'all' ? 'All game types' : gamesTypeLabel(vm.typeOptions), gamesMonthText()].concat(gamesExcludeText() ? [gamesExcludeText()] : []).concat(resultsLastText() ? [resultsLastText()] : []).concat(of > 1 ? [`${p + 1} of ${of}`] : []).join(' · '),
     // With no players chosen, the count instead of a table.
     summary: names.length ? '' : `${vm.games.length} game${vm.games.length === 1 ? '' : 's'}${draws ? ` · ${draws} draw${draws === 1 ? '' : 's'}` : ''}`,
     // The players' figures once, on the first picture.
@@ -502,6 +539,7 @@ function renderGamesTab(){
   if(gamesFiltersOpen){
     html += `<div id="gamesFiltersToggleBody"><div class="fg-controls">
       ${gamesWhenHtml()}
+      ${gamesLastHtml()}
       <div class="fg-row">
         <div class="gp-head">
           <label class="fg-label" style="margin:0;">Players in match</label>
@@ -841,6 +879,7 @@ or a team per line with 🏆 and the sets"></textarea>
   }
 
   wireGamesWhen();
+  wireGamesLast();
   wireGamesExclude();
 
   const playerFields = [0,1,2,3].map(i => document.getElementById(`gamesPlayer${i}`)).filter(Boolean);

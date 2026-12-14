@@ -39,7 +39,8 @@
   //   matches     the approved games to choose from
   //   filters     { month: 'YYYY-MM' | 'all', type: 'all' | 'cat:…' | 'match:…',
   //                 playerIds: [canonical ids],
-  //                 months?: ['YYYY-MM' calendar months], from?/to?: 'YYYY-MM-DD' }
+  //                 months?: ['YYYY-MM' calendar months], from?/to?: 'YYYY-MM-DD',
+  //                 last?: N -- only the newest N that survive the rest }
   //                 (Shaun, 7 Dec: several months at once, or any dates;
   //                 a range wins over months, months over the period)
   //   deps        { gameTypeOf(m) -> {matchup, category} | null, toId(name) -> id,
@@ -107,6 +108,10 @@
     // The comparator the Games log has always used; kept exactly, so the order
     // of same-day games cannot change.
     games.sort((a, b) => (a.date < b.date ? 1 : -1));
+    // Show the latest N (Shaun, 14 Dec): after every other filter, so it is
+    // the newest N of what they leave.
+    const last = Math.floor(Number(f.last) || 0);
+    if (last > 0) games = games.slice(0, last);
     return { games, typeOptions, type };
   }
 

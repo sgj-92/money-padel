@@ -96,16 +96,17 @@ function renderPlayerResults(){
     <select id="prPlayer" class="fg-select" data-native="1">${resultsPlayerChoices().map(n => `<option value="${escapeHtml(n)}"${n === name ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select></div></div>`;
 
   html += foldHeading('prFiltersToggle', 'Filters', resultsFiltersOpen,
-    { summary: [gamesMonthText()].concat(exText ? [exText] : []).map(escapeHtml).join(' · ') });
+    { summary: [gamesMonthText()].concat(resultsLastText() ? [resultsLastText()] : []).concat(exText ? [exText] : []).map(escapeHtml).join(' · ') });
   if(resultsFiltersOpen){
     html += `<div id="prFiltersToggleBody"><div class="fg-controls">
       ${gamesWhenHtml(ctx)}
+      ${gamesLastHtml(ctx)}
       ${gamesExcludeHtml(ctx)}
       <datalist id="prPlayerNamesList">${allPlayerNames().map(n => `<option value="${escapeHtml(n)}">`).join('')}</datalist>
     </div></div>`;
   }
 
-  const context = [name, gamesMonthText()].concat(exText ? [exText] : []).map(escapeHtml).join(' · ');
+  const context = [name, gamesMonthText()].concat(resultsLastText() ? [resultsLastText()] : []).concat(exText ? [exText] : []).map(escapeHtml).join(' · ');
   const attrs = `data-played="${rec.played}" data-wins="${rec.wins}" data-draws="${rec.draws}" data-losses="${rec.losses}"`;
   if(!rec.played){
     html += `<div class="gp-record gp-record-empty" id="prRecord" ${attrs}><div class="gp-record-context">${context}</div>
@@ -151,7 +152,7 @@ function wirePlayerResults(ctx){
   if(sel) sel.onchange = () => { resultsPlayerName = sel.value; renderPlayerResults(); };
   const filters = document.getElementById('prFiltersToggle');
   if(filters) filters.onclick = () => { resultsFiltersOpen = !resultsFiltersOpen; renderPlayerResults(); };
-  if(resultsFiltersOpen){ wireGamesWhen(ctx); wireGamesExclude(ctx); }
+  if(resultsFiltersOpen){ wireGamesWhen(ctx); wireGamesLast(ctx); wireGamesExclude(ctx); }
   Object.keys(resultsPartOpen).forEach(part => {
     const h = document.getElementById(`prPart_${part}`);
     if(h) h.onclick = () => { resultsPartOpen[part] = !resultsPartOpen[part]; renderPlayerResults(); };
