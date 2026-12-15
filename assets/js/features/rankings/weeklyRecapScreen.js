@@ -18,7 +18,8 @@ function recapData(){
   const weeks = WeeklyRecap.weeks(matches);
   if(recapWeek === null || (!weeks.includes(recapWeek) && recapWeek !== WeeklyRecap.weekStart(new Date().toISOString().slice(0, 10)))) recapWeek = weeks[0] || null;
   if(!recapWeek) return { weeks, recap: null };
-  const recap = WeeklyRecap.build({ matches, journey: V3_JOURNEY, start: recapWeek, nameOf: displayNameFor });
+  ensureRecapPicks();
+  const recap = WeeklyRecap.build({ matches, journey: V3_JOURNEY, start: recapWeek, nameOf: displayNameFor, picks: recapPicksState[recapWeek] });
   const end = recap.end;
   recap.rotations = new Set((typeof V3_ROTATIONS !== 'undefined' ? V3_ROTATIONS : [])
     .filter(m => m.date >= recapWeek && m.date <= end).map(m => m.rotation.session)).size;
@@ -36,6 +37,9 @@ function recapLines(r){
   lines.push({ key: 'games', icon: '🎾', title: 'Games', text: r.games
     ? `${plural(r.games, 'game', 'games')} · ${plural(r.players, 'player', 'players')}${r.rotations ? ` · ${plural(r.rotations, 'rotation', 'rotations')}` : ''}`
     : `No games${r.rotations ? ` · ${plural(r.rotations, 'rotation', 'rotations')}` : ''}` });
+  if(r.highlight){
+    lines.push({ key: 'highlight', icon: '⭐', title: 'Game of the week', text: recapPickedGameText(r.highlight) });
+  }
   if(r.mostWins){
     const one = r.mostWins.names.length === 1 ? r.record[r.mostWins.names[0]] : null;
     lines.push({ key: 'mostWins', icon: '🏆', title: 'Most wins', text: `${names(r.mostWins)} · ${plural(r.mostWins.value, 'win', 'wins')}${one ? ` (${one.w}W${one.d ? ` ${one.d}D` : ''} ${one.l}L)` : ''}` });
@@ -46,7 +50,8 @@ function recapLines(r){
   }
   if(r.shock){
     const m = r.shock.match;
-    lines.push({ key: 'shock', icon: '😱', title: 'Biggest shock', text: `${m.winners.join(' & ')} beat ${m.losers.join(' & ')} ${m.sets.map(s => s.join('-')).join(' ')}, rated ${r.shock.gap} points below them going in` });
+    lines.push({ key: 'shock', icon: '😱', title: 'Biggest shock', text: r.shock.picked ? recapPickedGameText(r.shock)
+      : `${m.winners.join(' & ')} beat ${m.losers.join(' & ')} ${m.sets.map(s => s.join('-')).join(' ')}, rated ${r.shock.gap} points below them going in` });
   }
   lines.push({ key: 'doughnuts', icon: '🍩', title: 'Doughnuts', text: r.doughnuts
     ? `${plural(r.doughnuts, 'doughnut', 'doughnuts')} (6-0 sets)${r.gaveMost ? ` · ${tied(r.gaveMost, 'gave')}` : ''}${r.receivedMost ? ` · ${tied(r.receivedMost, 'received')}` : ''}`
@@ -55,6 +60,93 @@ function recapLines(r){
     ? `${r.bad.name} · ${r.bad.record.w}W${r.bad.record.d ? ` ${r.bad.record.d}D` : ''} ${r.bad.record.l}L · rating ${String(r.bad.change).replace('-', '−')}`
     : 'Nobody had a bad week' });
   return lines;
+}
+
+// A game an Admin picked: the result, the gap if the winners were rated
+// below, and the group's note.
+function recapPickedGameText(p){
+  const m = p.match;
+  const score = (m.sets || []).map(s => s.join('-')).join(' ');
+  const res = m.isDraw ? `${m.winners.join(' & ')} drew with ${m.losers.join(' & ')}` : `${m.winners.join(' & ')} beat ${m.losers.join(' & ')}`;
+  return `${res} ${score}${p.gap ? `, rated ${p.gap} points below them going in` : ''}${p.note ? ` — ${p.note}` : ''}`;
+}
+
+// ---- Picks: game of the week, and the group's biggest shock (15 Dec) ----
+// One shared, Admin-written document: { "<Monday>": { highlight: { matchId,
+// note, by, at }, shock: { … } } }. Everyone sees the picks in the recap.
+const STORAGE_KEY_RECAP_PICKS = 'moneypadel_recap_picks';
+let recapPicksState = {};
+let recapPicksLoaded = null;
+let recapPicksOpen = false;
+let recapPicksMsg = '';
+function ensureRecapPicks(){
+  if(recapPicksLoaded) return recapPicksLoaded;
+  recapPicksLoaded = (async () => {
+    try {
+      const v = typeof fsGet === 'function' ? await fsGet(STORAGE_KEY_RECAP_PICKS) : null;
+      const parsed = v ? JSON.parse(v) : {};
+      recapPicksState = parsed && typeof parsed === 'object' ? parsed : {};
+    } catch(e){ recapPicksState = {}; }
+    if(Object.keys(recapPicksState).length && document.getElementById('weeklyRecap')) renderWeeklyRecap();
+  })();
+  return recapPicksLoaded;
+}
+async function saveRecapPicks(week, picks){
+  if(!isUnlocked) return { ok: false, message: 'Only an Admin can pick the week’s games.' };
+  await ensureRecapPicks();
+  const by = typeof fixtureAdminName === 'function' ? fixtureAdminName() : '';
+  const at = new Date().toISOString();
+  const clean = {};
+  ['highlight', 'shock'].forEach(k => {
+    const p = picks[k];
+    if(p && p.matchId) clean[k] = { matchId: p.matchId, note: String(p.note || '').trim().slice(0, 120), by, at };
+  });
+  const next = { ...recapPicksState };
+  if(Object.keys(clean).length) next[week] = clean; else delete next[week];
+  try { await fsSet(STORAGE_KEY_RECAP_PICKS, JSON.stringify(next)); }
+  catch(e){ return { ok: false, message: 'The picks couldn’t be saved. Try again.' }; }
+  recapPicksState = next;
+  return { ok: true };
+}
+
+// The Admin's picker, under the recap: the week's games, newest day last.
+function recapPicksHtml(r){
+  if(!isUnlocked) return '';
+  const games = getAllApprovedMatches().filter(m => m.date >= r.start && m.date <= r.end)
+    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+  if(!games.length) return '';
+  const saved = recapPicksState[r.start] || {};
+  const label = (m) => `${recapDayLabel(m.date).replace(/ \w+$/, '')} · ${MatchOutcome.describe(m)} ${(m.sets || []).map(s => s.join('-')).join(' ')}`;
+  const opts = (none, chosen) => `<option value="">${none}</option>` + games.map(m => `<option value="${escapeHtml(m.id)}"${chosen === m.id ? ' selected' : ''}>${escapeHtml(label(m))}</option>`).join('');
+  const auto = r.autoShock ? `Automatic · ${MatchOutcome.describe(r.autoShock.match)} (${r.autoShock.gap} pts)` : 'Automatic · none this week';
+  const summary = [saved.highlight ? 'game of the week picked' : '', saved.shock ? 'shock picked' : ''].filter(Boolean).join(' · ');
+  return foldHeading('recapPicksToggle', '⭐ Pick the week’s games', recapPicksOpen, { summary: escapeHtml(summary || 'Admin') })
+    + (recapPicksOpen ? `<div id="recapPicksToggleBody" class="fg-controls recap-picks">
+      <div class="fg-row"><label class="fg-label" for="recapPickHighlight">Game of the week</label>
+        <select id="recapPickHighlight" class="fg-select" data-native="1">${opts('None', saved.highlight && saved.highlight.matchId)}</select>
+        <input id="recapPickHighlightNote" class="fg-select" maxlength="120" placeholder="Why it mattered (optional)" value="${escapeHtml(saved.highlight && saved.highlight.note || '')}"></div>
+      <div class="fg-row"><label class="fg-label" for="recapPickShock">Biggest shock</label>
+        <select id="recapPickShock" class="fg-select" data-native="1">${opts(escapeHtml(auto), saved.shock && saved.shock.matchId)}</select>
+        <input id="recapPickShockNote" class="fg-select" maxlength="120" placeholder="A word on it (optional)" value="${escapeHtml(saved.shock && saved.shock.note || '')}"></div>
+      <div class="section-sub" style="font-size:10.5px;">Saved for everyone: the recap, its picture and the copied text show your picks. Leave Biggest shock on Automatic for the biggest rating upset.</div>
+      <button type="button" class="tab-btn active" id="recapPicksSave">Save picks</button>
+      <div class="section-sub" id="recapPicksMsg" role="status">${escapeHtml(recapPicksMsg)}</div>
+    </div>` : '');
+}
+function wireRecapPicks(r){
+  const t = document.getElementById('recapPicksToggle');
+  if(t) t.onclick = () => { recapPicksOpen = !recapPicksOpen; recapPicksMsg = ''; renderWeeklyRecap(); };
+  const save = document.getElementById('recapPicksSave');
+  if(save) save.onclick = async () => {
+    const val = (id) => (document.getElementById(id) || {}).value || '';
+    save.disabled = true;
+    const res = await saveRecapPicks(r.start, {
+      highlight: { matchId: val('recapPickHighlight'), note: val('recapPickHighlightNote') },
+      shock: { matchId: val('recapPickShock'), note: val('recapPickShockNote') },
+    });
+    recapPicksMsg = res.ok ? 'Saved.' : res.message;
+    renderWeeklyRecap();
+  };
 }
 
 // Which lines go out (Shaun, 15 Nov: "include or deselect each metric before
@@ -263,7 +355,8 @@ function renderWeeklyRecap(){
       <span class="recap-icon" aria-hidden="true">${l.icon}</span>
       <span class="recap-body"><b>${escapeHtml(l.title)}</b><span>${escapeHtml(l.text)}</span></span>
       <input type="checkbox" class="recap-pick" data-recap-line="${l.key}"${on ? ' checked' : ''} aria-label="Include ${escapeHtml(l.title)}"></label>`; }).join('')}</div>
-    <div class="section-sub" style="font-size:10.5px;">Biggest shock: the win by the pair rated furthest below their opponents going in. Bad week: the biggest rating fall over the week, if ${WeeklyRecap.BAD_WEEK_POINTS} points or more. Rotations are not counted as games.</div>
+    ${recapPicksHtml(recap)}
+    <div class="section-sub" style="font-size:10.5px;">Biggest shock: the win by the pair rated furthest below their opponents going in, unless an Admin has picked one. Bad week: the biggest rating fall over the week, if ${WeeklyRecap.BAD_WEEK_POINTS} points or more. Rotations are not counted as games.</div>
     <div class="recap-actions">
       <button class="tab-btn active" id="recapPicture">🖼 Share recap picture</button>
       <button class="preset-btn" id="recapCopy">📋 Copy recap text</button>
@@ -274,6 +367,7 @@ function renderWeeklyRecap(){
     ${recapGamesHtml(recap)}
     ${recapFixturesHtml()}`;
   wireRequestPlayerLinks(content);
+  wireRecapPicks(recap);
   content.querySelectorAll('[data-recap-line]').forEach(box => {
     box.onchange = () => {
       setRecapLine(box.dataset.recapLine, box.checked);

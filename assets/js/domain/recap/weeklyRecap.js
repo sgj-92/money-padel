@@ -14,6 +14,13 @@
 //   * Doughnuts: 6-0 sets only (doughnutsData.js).
 //   * A bad week: the biggest rating fall over the week, if it is a real
 //     fall (BAD_WEEK_POINTS or more).
+//   * Picks (Shaun, 15 Dec: "allow me to add a highlight game that was big
+//     for the group ... In Biggest Shock too, allow me to add/amend the game
+//     ... Sometimes as a group we know what the biggest shock was"): an
+//     Admin's choice of the week's game of the week, and of its biggest
+//     shock in place of the rating-gap one. `picks` = { highlight, shock },
+//     each { matchId, note } or absent. A pick of a game not in the week is
+//     ignored.
 //
 // PURE: matches and journey are passed in.
 
@@ -52,7 +59,7 @@
     return best > 0 ? { names: Object.keys(counts).filter((n) => counts[n] === best).sort((a, b) => a.localeCompare(b)), value: best } : null;
   }
 
-  function build({ matches, journey, start, nameOf }) {
+  function build({ matches, journey, start, nameOf, picks }) {
     const end = weekEnd(start);
     const inWeek = (date) => date >= start && date <= end;
     const name = nameOf || ((id) => id);
@@ -88,14 +95,29 @@
       change[n] = (change[n] || 0) + (e.ratingDelta || 0);
       (byMatch[e.matchId] = byMatch[e.matchId] || {})[n] = e.preMatchRating;
     });
-    let shock = null;
-    games.filter((m) => !m.isDraw).forEach((m) => {
+    // How far the winners were rated below the losers going in, or null.
+    const gapOf = (m) => {
       const pre = byMatch[m.id] || {};
       const avg = (side) => { const r = side.map((n) => pre[n]).filter((x) => typeof x === 'number'); return r.length === side.length ? r.reduce((a, b) => a + b, 0) / r.length : null; };
       const w = avg(m.winners), l = avg(m.losers);
-      if (w === null || l === null || l <= w) return;
-      if (!shock || l - w > shock.gap) shock = { match: m, gap: Math.round(l - w) };
+      return w === null || l === null ? null : l - w;
+    };
+    let shock = null;
+    games.filter((m) => !m.isDraw).forEach((m) => {
+      const g = gapOf(m);
+      if (g === null || g <= 0) return;
+      if (!shock || g > shock.gap) shock = { match: m, gap: Math.round(g) };
     });
+    const p = picks || {};
+    const picked = (pick) => {
+      const m = pick && pick.matchId ? games.find((x) => x.id === pick.matchId) : null;
+      if (!m) return null;
+      const g = m.isDraw ? null : gapOf(m);
+      return { match: m, gap: g !== null && g > 0 ? Math.round(g) : null, note: String(pick.note || '').trim(), picked: true };
+    };
+    const autoShock = shock;
+    shock = picked(p.shock) || shock;
+    const highlight = picked(p.highlight);
 
     let bad = null;
     Object.keys(change).forEach((n) => {
@@ -110,6 +132,8 @@
       mostWins: leaders(wins),
       mostLosses: leaders(losses),   // Shaun, 15 Nov: "add most losses"
       shock,
+      autoShock,
+      highlight,
       doughnuts,
       gaveMost: leaders(gave),
       receivedMost: leaders(got),

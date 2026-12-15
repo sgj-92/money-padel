@@ -1,0 +1,89 @@
+// ===================== WEEKLY RECAP › PICKS =====================
+// Shaun, 15 Dec: "In the weekly recap, allow me to add a highlight game that
+// was big for the group. I can select the game from the ones played that
+// week. In Biggest Shock too, allow me to add/amend the game too. Sometimes
+// as a group we know what the biggest shock was."
+
+const test = require('node:test');
+const assert = require('node:assert');
+const R = require('../assets/js/domain/recap/weeklyRecap.js');
+const H = require('./helpers/uiHarness.js');
+
+const maybe = H.available() ? test : test.skip;
+
+const m = (id, date, winners, losers, sets, isDraw) => ({ id, date, winners, losers, sets, isDraw: !!isDraw });
+const MATCHES = [
+  m('a', '2026-11-09', ['Kaz', 'Len'], ['Osh', 'Eli'], [[6, 0], [6, 2]]),
+  m('c', '2026-11-15', ['Osh', 'Rishi'], ['Kaz', 'Len'], [[7, 5]]),
+  m('d', '2026-11-13', ['Len', 'Rishi'], ['Kaz', 'Osh'], [[3, 6]], true),
+  m('x', '2026-11-16', ['Eli', 'Rishi'], ['Kaz', 'Len'], [[6, 0]]),
+];
+const ev = (matchId, playerId, pre) => ({ eventType: 'MATCH_UPDATE', matchId, effectiveDate: MATCHES.find((g) => g.id === matchId).date, playerId, preMatchRating: pre, ratingDelta: 0 });
+const JOURNEY = [ev('a', 'Kaz', 1500), ev('a', 'Len', 1500), ev('a', 'Osh', 1600), ev('a', 'Eli', 1600),
+  ev('c', 'Osh', 1300), ev('c', 'Rishi', 1400), ev('c', 'Kaz', 1700), ev('c', 'Len', 1600)];
+
+test('picks: a game of the week; the group\'s shock replaces the rating-gap one; a game from another week is ignored', () => {
+  const none = R.build({ matches: MATCHES, journey: JOURNEY, start: '2026-11-09' });
+  assert.strictEqual(none.highlight, null);
+  assert.strictEqual(none.shock.match.id, 'c');
+  const r = R.build({ matches: MATCHES, journey: JOURNEY, start: '2026-11-09',
+    picks: { highlight: { matchId: 'd', note: ' the comeback ' }, shock: { matchId: 'a', note: 'nobody saw it coming' } } });
+  assert.deepStrictEqual([r.highlight.match.id, r.highlight.note, r.highlight.gap], ['d', 'the comeback', null]);
+  assert.deepStrictEqual([r.shock.match.id, r.shock.picked, r.shock.gap, r.shock.note], ['a', true, 100, 'nobody saw it coming'], 'the gap still said when there is one');
+  assert.strictEqual(r.autoShock.match.id, 'c', 'the automatic one is still known, for the picker');
+  const other = R.build({ matches: MATCHES, journey: JOURNEY, start: '2026-11-09', picks: { highlight: { matchId: 'x' }, shock: { matchId: 'x' } } });
+  assert.strictEqual(other.highlight, null);
+  assert.strictEqual(other.shock.match.id, 'c');
+});
+
+maybe('Weekly recap: an Admin picks the game of the week and the biggest shock; saved for everyone; players see them, not the picker', async () => {
+  const app = await H.open({ now: '2026-12-15T10:00:00.000Z', viewport: { width: 390, height: 844 } });
+  try {
+    const r = await app.run(async () => {
+      const copied = [];
+      window.copyText = async (t) => { copied.push(t); return true; };
+      isUnlocked = true; adminRole = 'owner';
+      document.querySelector('#tabrow .tab-btn[data-tab="summary"]').click();
+      summaryMode = 'weekly'; renderSummary();
+      await ensureRecapPicks();
+      const out = { closed: !document.getElementById('recapPickHighlight') && !!document.getElementById('recapPicksToggle') };
+      document.getElementById('recapPicksToggle').click();
+      const hl = document.getElementById('recapPickHighlight'), sh = document.getElementById('recapPickShock');
+      out.options = hl.options.length - 1;
+      out.weekGames = getAllApprovedMatches().filter((m) => m.date >= recapWeek && m.date <= WeeklyRecap.weekEnd(recapWeek)).length;
+      out.autoLabel = sh.options[0].textContent;
+      hl.value = hl.options[1].value;
+      document.getElementById('recapPickHighlightNote').value = 'The rematch everyone wanted';
+      sh.value = hl.options[hl.options.length - 1].value;
+      document.getElementById('recapPickShockNote').value = 'We all called it';
+      const pickedShock = sh.value;
+      document.getElementById('recapPicksSave').click();
+      await new Promise((res) => setTimeout(res, 50));
+      const writes = window.__writes.filter((w) => w.id === 'moneypadel_recap_picks').map((w) => JSON.parse(w.doc.value));
+      out.saved = writes.at(-1)[recapWeek];
+      out.pickedShock = pickedShock;
+      out.items = [...document.querySelectorAll('#weeklyRecap .recap-item')].map((e) => e.innerText.replace(/\s+/g, ' ').trim());
+      out.msg = document.getElementById('recapPicksMsg').textContent;
+      document.getElementById('recapCopy').click();
+      await new Promise((res) => setTimeout(res, 50));
+      out.copied = copied.at(-1);
+      // A player sees the picks, and no picker.
+      isUnlocked = false; renderWeeklyRecap();
+      out.player = { picker: !!document.getElementById('recapPicksToggle'), items: [...document.querySelectorAll('#weeklyRecap .recap-item')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()) };
+      return out;
+    });
+    assert.ok(r.closed, 'the picker starts folded');
+    assert.strictEqual(r.options, r.weekGames, 'every game of the week, and only those');
+    assert.match(r.autoLabel, /^Automatic/);
+    assert.strictEqual(r.saved.highlight.note, 'The rematch everyone wanted');
+    assert.strictEqual(r.saved.shock.matchId, r.pickedShock);
+    assert.strictEqual(r.msg, 'Saved.');
+    assert.ok(r.items.some((t) => /Game of the week .*The rematch everyone wanted/i.test(t)), r.items.join(' | '));
+    assert.ok(r.items.some((t) => /Biggest shock .*We all called it/i.test(t)));
+    assert.match(r.copied, /⭐ Game of the week: .*The rematch everyone wanted/);
+    assert.match(r.copied, /😱 Biggest shock: .*We all called it/);
+    assert.strictEqual(r.player.picker, false);
+    assert.ok(r.player.items.some((t) => /Game of the week/i.test(t)));
+    assert.deepStrictEqual(app.pageErrors, []);
+  } finally { await app.close(); }
+});

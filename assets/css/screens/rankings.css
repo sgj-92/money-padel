@@ -1104,3 +1104,7 @@
 .capture-clean .merit-count{ border-bottom: 0; }
 .capture-clean .request-player-link{ text-decoration: none !important; }
 .capture-clean .section-share-btn, .capture-clean .lg-inline-chev{ display: none; }
+
+/* Weekly recap › Pick the week's games (Admin, 15 Dec) */
+.recap-picks .fg-row input{ margin-top: 6px; }
+.recap-picks select{ max-width: 100%; }
