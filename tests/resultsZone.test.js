@@ -71,6 +71,7 @@ maybe('Results › Players: the headline is the Games record; the shared When an
   const app = await H.open({ now: '2026-12-13T10:00:00.000Z', viewport: { width: 390, height: 844 } });
   try {
     const r = await app.run(() => {
+      Object.keys(resultsPartOpen).forEach((k) => { resultsPartOpen[k] = true; }); leaveOutOpen = true;
       document.querySelector('#tabrow .tab-btn[data-tab="pstats"]').click();
       const me = resultsCurrentPlayer();
       const rec = () => { const el = document.getElementById('prRecord'); return { p: +el.dataset.played, w: +el.dataset.wins, d: +el.dataset.draws, l: +el.dataset.losses }; };
@@ -168,6 +169,7 @@ maybe('Show: one setting for Games, Players and Head to head; a number of your o
 
       // Players: the same 7, of that player's games.
       document.querySelector('#tabrow .tab-btn[data-tab="pstats"]').click();
+      Object.keys(resultsPartOpen).forEach((k) => { resultsPartOpen[k] = true; });
       resultsFiltersOpen = true; renderPlayerResults();
       out.players = { played: +document.getElementById('prRecord').dataset.played, select: document.getElementById('prGamesLastSelect').value,
         words: document.getElementById('prRecord').textContent.includes('latest 7') };
@@ -198,6 +200,49 @@ maybe('Show: one setting for Games, Players and Head to head; a number of your o
     assert.strictEqual(r.h2h.after, 1);
     assert.strictEqual(r.h2h.note, `Latest 1 of ${r.h2h.before} meetings as opponents`);
     assert.ok(r.h2h.month.includes('latest 1'), 'the picture says so');
+    assert.deepStrictEqual(app.pageErrors, []);
+  } finally { await app.close(); }
+});
+
+// Shaun, 15 Dec: the breakdown starts folded; same-tier games; Leave out
+// folded everywhere; who submitted a game lives behind Manage.
+test('same-tier games: everyone on court, the player included, in one tier on the day', () => {
+  const tierAt = (n) => ({ S: 'B', A: 'B', J: 'B', B: 'B', C: 'C', D: 'C', J2: 'B' }[n] || 'B');
+  const b = PB.build(GAMES, 'S', Object.assign({}, deps, { tierAt }));
+  assert.deepStrictEqual(b.sameTier.map((r) => [r.tier, r.played, r.wins, r.draws, r.losses]), [['B', 3, 2, 1, 0]], 'game 3 has a Tier C player, so it is not same-tier');
+});
+
+maybe('folded by default: the breakdown parts and Leave out; Games cards keep who submitted behind Manage', async () => {
+  const app = await H.open({ now: '2026-12-15T10:00:00.000Z', viewport: { width: 390, height: 844 } });
+  try {
+    const r = await app.run(() => {
+      const out = {};
+      document.querySelector('#tabrow .tab-btn[data-tab="pstats"]').click();
+      out.openParts = document.querySelectorAll('#pstatsView .pr-part').length;
+      out.heads = document.querySelectorAll('#pstatsView .lg-tier-head[aria-expanded="false"]').length;
+      document.getElementById('prPart_tiers').click();
+      out.sameTier = !!document.querySelector('#pstatsView .pr-subhead');
+      resultsFiltersOpen = true; renderPlayerResults();
+      out.leaveOutShut = !document.getElementById('prGxPlayer') && !!document.getElementById('prGxToggle');
+      document.getElementById('prGxToggle').click();
+      out.leaveOutOpens = !!document.getElementById('prGxPlayer');
+      leaveOutOpen = false;
+      isUnlocked = true; adminRole = 'owner';
+      document.querySelector('#tabrow .tab-btn[data-tab="games"]').click();
+      gamesMonth = 'all'; setGamesPlayerFilter([]); renderGamesTab();
+      const card = document.querySelector('#gamesView [data-game-card]');
+      out.hidden = !/Submitted by|Historical record/.test(card.textContent);
+      card.querySelector('.game-manage-btn').click();
+      const again = document.querySelector(`#gamesView [data-game-card="${card.dataset.gameCard}"]`);
+      out.behindManage = /Submitted by|Historical record/.test(again.querySelector('.game-manage-body').textContent);
+      return out;
+    });
+    assert.strictEqual(r.openParts, 0);
+    assert.strictEqual(r.heads, 5, 'Filters and the four parts, all shut');
+    assert.ok(r.sameTier);
+    assert.ok(r.leaveOutShut && r.leaveOutOpens);
+    assert.ok(r.hidden, 'the card does not say who submitted it');
+    assert.ok(r.behindManage, 'Manage does');
     assert.deepStrictEqual(app.pageErrors, []);
   } finally { await app.close(); }
 });

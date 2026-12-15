@@ -66,8 +66,8 @@ maybe('no rated game on the Games tab reads "Submitted by unknown"', async () =>
     const lines = await app.run(() => {
       document.querySelector('#tabrow .tab-btn[data-tab="games"]').click();
       selectedMonth = 'all'; renderGamesTab();
-      return [...document.querySelectorAll('#gamesView .game-card-meta, #gamesView [data-game-card]')]
-        .map((e) => e.textContent.replace(/\s+/g, ' '));
+      return [...document.querySelectorAll('#gamesView [data-game-card]')]
+        .map((e) => e.dataset.attribution || '');
     });
     assert.ok(lines.length > 0);
     assert.ok(!lines.some((t) => /Submitted by unknown/.test(t)), 'a game still reads "Submitted by unknown"');
@@ -95,7 +95,7 @@ maybe('approving a submission keeps who submitted it, and the rated game says so
       renderGamesTab();
       const card = [...document.querySelectorAll('#gamesView [data-game-card]')].find((e) => e.dataset.gameCard === matchId);
       const saved = window.__writes.filter((w) => w.id === 'moneypadel_match_attribution').map((w) => JSON.parse(w.doc.value));
-      return { matchId, card: card ? card.textContent.replace(/\s+/g, ' ') : null, saved: saved.at(-1) || null,
+      return { matchId, card: card ? card.dataset.attribution : null, saved: saved.at(-1) || null,
         pendingLeft: extraMatchesState.some((m) => m.id === 'usr_attr_1') };
     });
     assert.ok(r.saved, 'the attribution was not saved');
@@ -114,7 +114,7 @@ maybe('a stored attribution is read back at start-up', async () => {
       document.querySelector('#tabrow .tab-btn[data-tab="games"]').click();
       selectedMonth = 'all'; renderGamesTab();
       const card = [...document.querySelectorAll('#gamesView [data-game-card]')].find((e) => e.dataset.gameCard === '2026-06-02-1');
-      return card ? card.textContent.replace(/\s+/g, ' ') : null;
+      return card ? card.dataset.attribution : null;
     });
     assert.ok(t, 'the game is listed');
     assert.match(t, /Submitted by Len/);

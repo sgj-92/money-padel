@@ -28,7 +28,7 @@ maybe('Games › Leave out: the record, the list and the words follow; the pictu
   try {
     const r = await app.run(() => {
       document.querySelector('#tabrow .tab-btn[data-tab="games"]').click();
-      gamesFiltersOpen = true;
+      gamesFiltersOpen = true; leaveOutOpen = true;
       // The player and the opponent they met most.
       const counts = {};
       const me = PLAYERS[0].name;

@@ -1110,6 +1110,9 @@ let gamesExcludeSide = 'against';
 // show X number of results filter"): the newest N games after every other
 // filter, 0 for all of them. One setting for every Results screen.
 let resultsLastN = 0;
+// Leave out starts folded on every screen (Shaun, 15 Dec: "Autocollapse the
+// Leave Out section"); opened once, it stays open while you use it.
+let leaveOutOpen = false;
 let resultsLastCustom = false;
 // Tier composition of the four players on the day: 'all', 'cat:ALL_A',
 // 'match:AB vs BB', and so on. Layers with Month and Player rather than

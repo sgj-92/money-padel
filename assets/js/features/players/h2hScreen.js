@@ -27,9 +27,11 @@ function h2hExcludeText(){
 }
 function h2hExcludeHtml(){
   const chips = h2hExcludeIds.map(id => `<span class="gx-chip">${escapeHtml(displayNameFor(id))}<button type="button" class="gx-chip-x" data-hx-remove="${escapeHtml(id)}" aria-label="Put ${escapeHtml(displayNameFor(id))} back">×</button></span>`).join('');
+  const any = h2hExcludeIds.length || h2hExcludeTiers.length;
+  const head = leaveOutHeadHtml('hxToggle', h2hExcludeText(), any ? `<button type="button" class="gp-clear-all" id="hxClear">Clear</button>` : '');
+  if(!leaveOutOpen) return `<div class="fg-row gx">${head}</div>`;
   return `<div class="fg-row gx">
-    <div class="gp-head"><label class="fg-label" for="hxPlayer" style="margin:0;">Leave out <span class="gx-fun">just for fun</span></label>
-      ${h2hExcludeIds.length || h2hExcludeTiers.length ? `<button type="button" class="gp-clear-all" id="hxClear">Clear</button>` : ''}</div>
+    ${head}
     <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">Games with these players or tiers in them, on either side, are left out.</div>
     ${chips ? `<div class="gx-chips">${chips}</div>` : ''}
     <div class="gx-add"><input id="hxPlayer" list="hxPlayerNames" class="fg-select" placeholder="A player to leave out">
@@ -40,6 +42,8 @@ function h2hExcludeHtml(){
   </div>`;
 }
 function wireH2HExclude(){
+  const toggle = document.getElementById('hxToggle');
+  if(toggle) toggle.onclick = () => { leaveOutOpen = !leaveOutOpen; renderH2H(); };
   const say = (t) => { const el = document.getElementById('hxMsg'); if(el) el.textContent = t; };
   const input = document.getElementById('hxPlayer');
   const addIt = () => {

@@ -164,7 +164,7 @@ maybe('Compare › Leave out: games with that player, or tier, on either side ar
       const names = PLAYERS.map((p) => p.name); let best = null;
       names.forEach((a) => names.forEach((b) => { if (a < b) { const n = h2hOpponentMatches(a, b).length; if (!best || n > best.n) best = { a, b, n }; } }));
       document.querySelector('#tabrow .tab-btn[data-tab="h2h"]').click();
-      h2hPlayerA = best.a; h2hPlayerB = best.b; h2hMonth = 'all'; renderH2H();
+      h2hPlayerA = best.a; h2hPlayerB = best.b; h2hMonth = 'all'; leaveOutOpen = true; renderH2H();
       // The player who appears most in their meetings.
       const counts = {};
       h2hOpponentMatches(best.a, best.b).forEach((m) => [...m.winners, ...m.losers].filter((n) => n !== best.a && n !== best.b).forEach((n) => { counts[n] = (counts[n] || 0) + 1; }));

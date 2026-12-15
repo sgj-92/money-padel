@@ -47,7 +47,8 @@
   //               tierAt(name, date) -> 'S'|'A'|'B'|'C'|null,
   //               monthOf(date) -> 'YYYY-MM', MatchOutcome? }
   //
-  // Returns { record, partners, opponents, tiers, months }. Partner and
+  // Returns { record, partners, opponents, tiers, sameTier, months }; sameTier
+  // has a row for each tier the player played an all-that-tier game in. Partner and
   // opponent rows are { id, label, ...record }, most played first; tier rows
   // run S to C; month rows newest first. Rows with no games are left out.
   function build(games, playerId, deps) {
@@ -59,7 +60,7 @@
     const label = d.label || ((id, name) => name);
 
     const record = blank();
-    const partners = new Map(), opponents = new Map(), tiers = new Map(), months = new Map();
+    const partners = new Map(), opponents = new Map(), tiers = new Map(), sameTier = new Map(), months = new Map();
     const row = (map, k, make) => { if (!map.has(k)) map.set(k, make()); return map.get(k); };
 
     (games || []).forEach((m) => {
@@ -83,6 +84,12 @@
       if (d.tierAt) {
         const ts = new Set(theirs.map((n) => d.tierAt(n, m.date)).filter(Boolean));
         ts.forEach((t) => tally(row(tiers, t, () => Object.assign({ tier: t }, blank())), o, MO));
+        // Same-tier games (Shaun, 15 Dec): everyone on court, the player
+        // included, in one tier on the day.
+        const all = w.concat(l).map((n) => d.tierAt(n, m.date));
+        if (all.length && all[0] && all.every((t) => t === all[0])) {
+          tally(row(sameTier, all[0], () => Object.assign({ tier: all[0] }, blank())), o, MO);
+        }
       }
       if (d.monthOf && m.date) {
         const mo = d.monthOf(m.date);
@@ -97,14 +104,16 @@
       return out;
     }).sort((a, b) => b.played - a.played || (b.winpct || 0) - (a.winpct || 0) || a.label.localeCompare(b.label));
     const ORDER = ['S', 'A', 'B', 'C'];
+    const byTier = (a, b) => {
+      const ia = ORDER.indexOf(a.tier), ib = ORDER.indexOf(b.tier);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a.tier).localeCompare(String(b.tier));
+    };
     return {
       record: finish(record),
       partners: people(partners),
       opponents: people(opponents),
-      tiers: [...tiers.values()].map(finish).sort((a, b) => {
-        const ia = ORDER.indexOf(a.tier), ib = ORDER.indexOf(b.tier);
-        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a.tier).localeCompare(String(b.tier));
-      }),
+      tiers: [...tiers.values()].map(finish).sort(byTier),
+      sameTier: [...sameTier.values()].map(finish).sort(byTier),
       months: [...months.values()].map(finish).sort((a, b) => (a.month < b.month ? 1 : -1)),
     };
   }

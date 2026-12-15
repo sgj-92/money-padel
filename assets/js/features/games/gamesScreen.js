@@ -249,9 +249,12 @@ function gamesExcludeHtml(ctx){
   const k = gamesFilterCtx(ctx);
   const focus = k.focusId !== null ? displayNameFor(k.focusId) : null;
   const chips = gamesExcludeIds.map(id => `<span class="gx-chip">${escapeHtml(displayNameFor(id))}<button type="button" class="gx-chip-x" data-gx-remove="${escapeHtml(id)}" aria-label="Put ${escapeHtml(displayNameFor(id))} back">×</button></span>`).join('');
+  const any = gamesExcludeIds.length || gamesExcludeTiers.length;
+  const head = leaveOutHeadHtml(k.id('gxToggle'), any ? gamesExcludeText(ctx) : '',
+    any ? `<button type="button" class="gp-clear-all" id="${k.id('gxClear')}">Clear</button>` : '');
+  if(!leaveOutOpen) return `<div class="fg-row gx">${head}</div>`;
   return `<div class="fg-row gx">
-    <div class="gp-head"><label class="fg-label" for="${k.id('gxPlayer')}" style="margin:0;">Leave out <span class="gx-fun">just for fun</span></label>
-      ${gamesExcludeIds.length || gamesExcludeTiers.length ? `<button type="button" class="gp-clear-all" id="${k.id('gxClear')}">Clear</button>` : ''}</div>
+    ${head}
     <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">${focus ? `Games where these were in ${escapeHtml(focus)}’s match are left out of the list and the record.` : 'Games with these players or tiers in them are left out.'}</div>
     ${chips ? `<div class="gx-chips">${chips}</div>` : ''}
     <div class="gx-add"><input id="${k.id('gxPlayer')}" list="${k.list}" class="fg-select" placeholder="A player to leave out">
@@ -266,10 +269,20 @@ function gamesExcludeHtml(ctx){
   </div>`;
 }
 
+// The Leave out heading: folded by default, saying what is left out.
+function leaveOutHeadHtml(id, summary, extra){
+  return `<div class="gp-head"><button type="button" class="gx-toggle" id="${id}" aria-expanded="${leaveOutOpen}">
+      <span class="fg-label" style="margin:0;">Leave out</span> <span class="gx-fun">just for fun</span>
+      ${!leaveOutOpen && summary ? `<span class="gx-sum">${escapeHtml(summary)}</span>` : ''}
+      <span class="lg-inline-chev" aria-hidden="true">${leaveOutOpen ? '⌄' : '›'}</span></button>${extra || ''}</div>`;
+}
+
 function wireGamesExclude(ctx){
   const k = gamesFilterCtx(ctx);
   const $ = (x) => k.root.querySelector('#' + k.id(x));
   const renderGamesTab = k.rerender;
+  const toggle = $('gxToggle');
+  if(toggle) toggle.onclick = () => { leaveOutOpen = !leaveOutOpen; renderGamesTab(); };
   const say = (t) => { const el = $('gxMsg'); if(el) el.textContent = t; };
   const add = $('gxAdd'), input = $('gxPlayer');
   const addIt = () => {
@@ -757,7 +770,8 @@ or a team per line with 🏆 and the sets"></textarea>
     // The scorecard is the canonical card for a played match; the expanded
     // detail opens it rather than repeating it.
     const detailContent = isExpanded
-      ? `<div class="msc-open-row">${scorecardButtonHtml(m.id)}</div>`
+      ? (isUnlocked ? '' : `<div class="cc-meta cc-meta-open">${metaLine}</div>`)
+        + `<div class="msc-open-row">${scorecardButtonHtml(m.id)}</div>`
         + (m.isDraw ? buildDrawDetailBlock(m) : (enriched ? buildMatchDetailBlock(enriched, false) : ''))
       : '';
     let cardStyle = '';
@@ -789,25 +803,26 @@ or a team per line with 🏆 and the sets"></textarea>
     const isEditing = isUnlocked && editingMatchId === m.id;
     const isManaging = isUnlocked && (managingGameId === m.id || hasStagedFix || isEditing);
 
-    // Manage sits on the submission line, not beside the matchup. On a narrow
+    // Manage sits on the score line, not beside the matchup. On a narrow
     // iPhone a button in the title row squeezed four names into a column and
-    // wrapped them; the submission line is short, already muted, and has room
-    // to spare on the right.
-    html += `<div class="callout-card" data-game-card="${escapeHtml(m.id)}" style="${cardStyle}">
+    // wrapped them. Who submitted it lives behind Manage, and in the opened
+    // card for everyone else (Shaun, 15 Dec: "The aim is to get more games
+    // shown on the screen").
+    html += `<div class="callout-card" data-game-card="${escapeHtml(m.id)}" data-attribution="${metaLine.replace(/"/g, '&quot;')}" style="${cardStyle}">
       <div class="game-card-head">
         <div class="game-card-clickable" data-gameid="${m.id}" style="cursor:pointer; min-width:0; flex:1;">
           <div class="cc-title">${titleText}</div>
-          <div class="cc-detail">${scoreText}${matchNoteMarkHtml(m.id)}${scoreBinding}${m.note?' · '+m.note:''}</div>
-          ${matchNoteLineHtml(m.id)}
           <div class="cc-meta-row">
-            <div class="cc-meta">${metaLine}</div>
+            <div class="cc-detail">${scoreText}${matchNoteMarkHtml(m.id)}${scoreBinding}${m.note?' · '+m.note:''}</div>
             ${isUnlocked ? `<button class="game-manage-btn${isManaging ? ' open' : ''}" data-manage="${m.id}"
               aria-expanded="${isManaging}" title="${isManaging ? 'Hide admin actions' : 'Correct or remove this game'}">${isManaging ? 'Close' : '··· Manage'}</button>` : ''}
           </div>
+          ${matchNoteLineHtml(m.id)}
           ${detailContent}
         </div>
       </div>
       ${isManaging ? `<div class="game-manage-body">
+        <div class="cc-meta cc-meta-open">${metaLine}</div>
         ${isEditing ? gameEditFormHtml(m.id) : `<div class="difficulty-row match-action-row">
           <button class="preset-btn match-action" data-edit="${m.id}" style="flex:1;">Correct match<span class="match-action-sub">Change the score or the players</span></button>
           <button class="preset-btn match-action match-action-destructive" data-delete="${m.id}" style="flex:1;">Remove and replay<span class="match-action-sub">Delete this match from the record</span></button>

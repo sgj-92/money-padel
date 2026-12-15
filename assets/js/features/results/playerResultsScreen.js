@@ -18,7 +18,8 @@
 let resultsPlayerName = null;          // whose breakdown; null = the viewer, else the first player
 let resultsFiltersOpen = false;
 const resultsShowAll = { partners: false, opponents: false };
-const resultsPartOpen = { partners: true, opponents: true, tiers: true, months: true };
+// Every part starts folded (Shaun, 15 Dec: "Have this screen auto collapsed as default").
+const resultsPartOpen = { partners: false, opponents: false, tiers: false, months: false };
 const RESULTS_ROWS_SHOWN = 8;
 
 const RESULTS_FILTER_CTX = {
@@ -78,6 +79,15 @@ function resultsPartHtml(part, label, count, body){
     + (open ? `<div id="prPart_${part}Body" class="pr-part">${body}</div>` : '');
 }
 
+// Same-tier games (Shaun, 15 Dec): all four on court in one tier on the day.
+function resultsSameTierHtml(rows){
+  const head = `<div class="pr-subhead">Same-tier games</div>`;
+  if(!rows.length) return head + `<div class="section-sub pr-note">No games with all four in the same tier.</div>`;
+  return head + resultsTableHtml('sameTier', 'All four', rows,
+    (r) => `<tr data-same-tier="${escapeHtml(r.tier)}"><td>All Tier ${escapeHtml(r.tier)}</td>${resultsRecordCells(r)}</tr>`,
+    'Games where everyone on court, this player included, was in the same tier on the day.');
+}
+
 function renderPlayerResults(){
   const box = document.getElementById('pstatsView');
   if(!box) return;
@@ -135,7 +145,8 @@ function renderPlayerResults(){
   if(b.tiers.length){
     html += resultsPartHtml('tiers', 'Against each tier', b.tiers.length,
       resultsTableHtml('tiers', 'Opponents', b.tiers, (r) => `<tr data-tier="${escapeHtml(r.tier)}"><td>Tier ${escapeHtml(r.tier)}</td>${resultsRecordCells(r)}</tr>`,
-        'Tiers as they were on the day. A game against two tiers counts once for each.'));
+        'Tiers as they were on the day. A game against two tiers counts once for each.')
+      + resultsSameTierHtml(b.sameTier));
   }
   if(b.months.length){
     html += resultsPartHtml('months', 'Each calendar month', b.months.length,
