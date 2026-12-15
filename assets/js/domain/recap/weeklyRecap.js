@@ -21,6 +21,8 @@
 //     shock in place of the rating-gap one. `picks` = { highlight, shock },
 //     each { matchId, note } or absent. A pick of a game not in the week is
 //     ignored.
+//   * Community work (Shaun, 15 Dec): any number of the week's games an
+//     Admin marks as community work, `picks.community` = { matchIds, note }.
 //
 // PURE: matches and journey are passed in.
 
@@ -118,6 +120,10 @@
     const autoShock = shock;
     shock = picked(p.shock) || shock;
     const highlight = picked(p.highlight);
+    const communityIds = (p.community && Array.isArray(p.community.matchIds)) ? p.community.matchIds : [];
+    const communityGames = games.filter((x) => communityIds.includes(x.id))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.id).localeCompare(String(b.id), undefined, { numeric: true })));
+    const community = communityGames.length ? { matches: communityGames, note: String(p.community.note || '').trim() } : null;
 
     let bad = null;
     Object.keys(change).forEach((n) => {
@@ -134,6 +140,7 @@
       shock,
       autoShock,
       highlight,
+      community,
       doughnuts,
       gaveMost: leaders(gave),
       receivedMost: leaders(got),

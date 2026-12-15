@@ -40,6 +40,10 @@ function recapLines(r){
   if(r.highlight){
     lines.push({ key: 'highlight', icon: '⭐', title: 'Game of the week', text: recapPickedGameText(r.highlight) });
   }
+  if(r.community){
+    lines.push({ key: 'community', icon: '🤝', title: 'Community work', text: r.community.matches.map(recapGameShort).join('; ')
+      + (r.community.note ? ` — ${r.community.note}` : '') });
+  }
   if(r.mostWins){
     const one = r.mostWins.names.length === 1 ? r.record[r.mostWins.names[0]] : null;
     lines.push({ key: 'mostWins', icon: '🏆', title: 'Most wins', text: `${names(r.mostWins)} · ${plural(r.mostWins.value, 'win', 'wins')}${one ? ` (${one.w}W${one.d ? ` ${one.d}D` : ''} ${one.l}L)` : ''}` });
@@ -69,6 +73,12 @@ function recapPickedGameText(p){
   const score = (m.sets || []).map(s => s.join('-')).join(' ');
   const res = m.isDraw ? `${m.winners.join(' & ')} drew with ${m.losers.join(' & ')}` : `${m.winners.join(' & ')} beat ${m.losers.join(' & ')}`;
   return `${res} ${score}${p.gap ? `, rated ${p.gap} points below them going in` : ''}${p.note ? ` — ${p.note}` : ''}`;
+}
+
+// "Kaz & Len beat Osh & Eli 6-0 6-2" -- one game, short.
+function recapGameShort(m){
+  const score = (m.sets || []).map(s => s.join('-')).join(' ');
+  return `${m.winners.join(' & ')} ${m.isDraw ? 'drew with' : 'beat'} ${m.losers.join(' & ')} ${score}`;
 }
 
 // ---- Picks: game of the week, and the group's biggest shock (15 Dec) ----
@@ -101,6 +111,8 @@ async function saveRecapPicks(week, picks){
     const p = picks[k];
     if(p && p.matchId) clean[k] = { matchId: p.matchId, note: String(p.note || '').trim().slice(0, 120), by, at };
   });
+  const c = picks.community;
+  if(c && Array.isArray(c.matchIds) && c.matchIds.length) clean.community = { matchIds: [...new Set(c.matchIds)], note: String(c.note || '').trim().slice(0, 120), by, at };
   const next = { ...recapPicksState };
   if(Object.keys(clean).length) next[week] = clean; else delete next[week];
   try { await fsSet(STORAGE_KEY_RECAP_PICKS, JSON.stringify(next)); }
@@ -119,7 +131,8 @@ function recapPicksHtml(r){
   const label = (m) => `${recapDayLabel(m.date).replace(/ \w+$/, '')} · ${MatchOutcome.describe(m)} ${(m.sets || []).map(s => s.join('-')).join(' ')}`;
   const opts = (none, chosen) => `<option value="">${none}</option>` + games.map(m => `<option value="${escapeHtml(m.id)}"${chosen === m.id ? ' selected' : ''}>${escapeHtml(label(m))}</option>`).join('');
   const auto = r.autoShock ? `Automatic · ${MatchOutcome.describe(r.autoShock.match)} (${r.autoShock.gap} pts)` : 'Automatic · none this week';
-  const summary = [saved.highlight ? 'game of the week picked' : '', saved.shock ? 'shock picked' : ''].filter(Boolean).join(' · ');
+  const comm = (saved.community && saved.community.matchIds) || [];
+  const summary = [saved.highlight ? 'game of the week picked' : '', saved.shock ? 'shock picked' : '', comm.length ? `${comm.length} community` : ''].filter(Boolean).join(' · ');
   return foldHeading('recapPicksToggle', '⭐ Pick the week’s games', recapPicksOpen, { summary: escapeHtml(summary || 'Admin') })
     + (recapPicksOpen ? `<div id="recapPicksToggleBody" class="fg-controls recap-picks">
       <div class="fg-row"><label class="fg-label" for="recapPickHighlight">Game of the week</label>
@@ -128,6 +141,12 @@ function recapPicksHtml(r){
       <div class="fg-row"><label class="fg-label" for="recapPickShock">Biggest shock</label>
         <select id="recapPickShock" class="fg-select" data-native="1">${opts(escapeHtml(auto), saved.shock && saved.shock.matchId)}</select>
         <input id="recapPickShockNote" class="fg-select" maxlength="120" placeholder="A word on it (optional)" value="${escapeHtml(saved.shock && saved.shock.note || '')}"></div>
+      <div class="fg-row"><span class="fg-label">Community work</span>
+        <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">Tick as many as you like.</div>
+        <div class="recap-community" role="group" aria-label="Community work games">${games.map(m => `<label class="recap-community-game">
+          <input type="checkbox" data-recap-community="${escapeHtml(m.id)}"${comm.includes(m.id) ? ' checked' : ''}>
+          <span>${escapeHtml(label(m))}</span></label>`).join('')}</div>
+        <input id="recapPickCommunityNote" class="fg-select" maxlength="120" placeholder="A word on it (optional)" value="${escapeHtml(saved.community && saved.community.note || '')}"></div>
       <div class="section-sub" style="font-size:10.5px;">Saved for everyone: the recap, its picture and the copied text show your picks. Leave Biggest shock on Automatic for the biggest rating upset.</div>
       <button type="button" class="tab-btn active" id="recapPicksSave">Save picks</button>
       <div class="section-sub" id="recapPicksMsg" role="status">${escapeHtml(recapPicksMsg)}</div>
@@ -143,6 +162,7 @@ function wireRecapPicks(r){
     const res = await saveRecapPicks(r.start, {
       highlight: { matchId: val('recapPickHighlight'), note: val('recapPickHighlightNote') },
       shock: { matchId: val('recapPickShock'), note: val('recapPickShockNote') },
+      community: { matchIds: [...document.querySelectorAll('[data-recap-community]')].filter(b => b.checked).map(b => b.dataset.recapCommunity), note: val('recapPickCommunityNote') },
     });
     recapPicksMsg = res.ok ? 'Saved.' : res.message;
     renderWeeklyRecap();

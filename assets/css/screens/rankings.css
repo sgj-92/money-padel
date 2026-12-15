@@ -1108,3 +1108,7 @@
 /* Weekly recap › Pick the week's games (Admin, 15 Dec) */
 .recap-picks .fg-row input{ margin-top: 6px; }
 .recap-picks select{ max-width: 100%; }
+.recap-community{ display: flex; flex-direction: column; gap: 6px; }
+.recap-community-game{ display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--surface-border, var(--line)); border-radius: 10px; font-size: 13px; line-height: 1.35; cursor: pointer; }
+.recap-community-game input{ flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--gold); }
+.recap-community-game:has(input:checked){ border-color: rgba(var(--gold-rgb), .6); background: rgba(var(--gold-rgb), .08); }

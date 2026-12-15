@@ -87,3 +87,40 @@ maybe('Weekly recap: an Admin picks the game of the week and the biggest shock; 
     assert.deepStrictEqual(app.pageErrors, []);
   } finally { await app.close(); }
 });
+
+// Shaun, 15 Dec: "Add a section called 'Community Work' too where I can
+// select the games that fall into this category. Allow me to select more than one".
+test('community work: any number of the week\'s games, in date order; others ignored', () => {
+  const r = R.build({ matches: MATCHES, journey: JOURNEY, start: '2026-11-09', picks: { community: { matchIds: ['c', 'a', 'x'], note: ' giving back ' } } });
+  assert.deepStrictEqual(r.community.matches.map((g) => g.id), ['a', 'c']);
+  assert.strictEqual(r.community.note, 'giving back');
+  assert.strictEqual(R.build({ matches: MATCHES, journey: JOURNEY, start: '2026-11-09', picks: { community: { matchIds: ['x'] } } }).community, null);
+});
+
+maybe('Weekly recap › Community work: tick several games; saved; one line listing them all', async () => {
+  const app = await H.open({ now: '2026-12-15T10:00:00.000Z', viewport: { width: 390, height: 844 } });
+  try {
+    const r = await app.run(async () => {
+      isUnlocked = true; adminRole = 'owner';
+      document.querySelector('#tabrow .tab-btn[data-tab="summary"]').click();
+      summaryMode = 'weekly'; renderSummary();
+      await ensureRecapPicks();
+      recapPicksOpen = true; renderWeeklyRecap();
+      const boxes = [...document.querySelectorAll('[data-recap-community]')];
+      boxes.slice(0, 2).forEach((b) => { b.checked = true; });
+      document.getElementById('recapPickCommunityNote').value = 'Tier A helping out';
+      document.getElementById('recapPicksSave').click();
+      await new Promise((res) => setTimeout(res, 50));
+      const saved = window.__writes.filter((w) => w.id === 'moneypadel_recap_picks').map((w) => JSON.parse(w.doc.value)).at(-1)[recapWeek];
+      const line = [...document.querySelectorAll('#weeklyRecap .recap-item')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).find((t) => /community work/i.test(t));
+      return { boxes: boxes.length, saved: saved.community, chosen: boxes.slice(0, 2).map((b) => b.dataset.recapCommunity), line,
+        stillTicked: [...document.querySelectorAll('[data-recap-community]')].filter((b) => b.checked).length, text: recapText(recapData().recap) };
+    });
+    assert.ok(r.boxes >= 2);
+    assert.deepStrictEqual(r.saved.matchIds, r.chosen);
+    assert.strictEqual(r.saved.note, 'Tier A helping out');
+    assert.ok(r.line && (r.line.match(/; /g) || []).length === 1 && /Tier A helping out/.test(r.line), r.line);
+    assert.strictEqual(r.stillTicked, 2, 'the picker shows what is saved');
+    assert.match(r.text, /🤝 Community work: .*; .*— Tier A helping out/);
+  } finally { await app.close(); }
+});
