@@ -332,6 +332,7 @@ function buildUpcomingCardHtml(req, ctx){
       req.restoredAt ? `Restored ${fmtRelative(req.restoredAt)}` : `Called out ${fmtRelative(FixtureFlow.activeSince(req))}`);
   }
   const tags = [];
+  if(typeof gamePollTagHtml === 'function'){ const pt = gamePollTagHtml(req); if(pt) tags.push(pt); }
   if(submitted) tags.push(`<span class="fx-tag">Result submitted</span>`);
   else if(past) tags.push(`<span class="fx-tag fx-tag-past">Date passed</span>`);
   if(isUnlocked && !FixtureFlow.bookingRecorded(req)) tags.push(`<span class="fx-tag fx-tag-past">Booking not recorded</span>`);

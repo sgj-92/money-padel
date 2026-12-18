@@ -339,9 +339,11 @@ function renderGameSheet(show){
       ${canChat ? `<button type="button" class="preset-btn game-chat">Chat with the four</button>` : ''}
       ${isUnlocked ? `<button type="button" class="section-more-btn game-admin" aria-label="Admin: manage this fixture">Admin ···</button>` : ''}
     </div>` : ''}
+    ${typeof gamePollSectionHtml === 'function' && FixtureFlow.isAgreed(req) ? gamePollSectionHtml(req) : ''}
     <div class="game-sheet-card">${card}</div>
   </div>`;
   const panel = sheet.querySelector('.game-sheet');
+  if(typeof wireGamePoll === 'function') wireGamePoll(panel, req);
   panel.querySelector('.game-sheet-close').onclick = () => sheet.classList.remove('show');
   const book = panel.querySelector('.game-book');
   if(book) book.onclick = () => openBookingConfirm(req.id);

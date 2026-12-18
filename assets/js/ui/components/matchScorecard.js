@@ -192,8 +192,11 @@ function renderMatchScorecardSheet(modal){
     ${body}
     <div class="msc-actions">${actions}</div>
     ${message ? `<div class="msc-message">${escapeHtml(message)}</div>` : ''}
+    ${!analysis && typeof mountGamePollResult === 'function' ? '<div class="msc-poll"></div>' : ''}
     ${!analysis && typeof mountMatchReview === 'function' ? '<div class="msc-review"></div>' : ''}
   </div>`;
+  // What the group thought before it was played (gamePolls.js; Shaun, 18 Dec).
+  if(!analysis && typeof mountGamePollResult === 'function') mountGamePollResult(modal, id);
   // The game's review and each player's feedback (matchReview.js; Shaun, 26 Nov).
   if(!analysis && typeof mountMatchReview === 'function') mountMatchReview(modal, id);
 }

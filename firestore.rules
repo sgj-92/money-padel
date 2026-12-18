@@ -180,6 +180,31 @@ service cloud.firestore {
       allow delete: if isAdmin() || isMe(resource.data.by);
     }
 
+    // Who will win? polls on upcoming games (Shaun, 18 Dec). Decided: an
+    // Admin opens and runs each poll; anyone reads it (its totals are
+    // shown only when an Admin chooses -- gamePolls.js); the four in the
+    // game don't vote; a vote is read only by Admins and its own voter.
+    // A player with a code must be signed in as themselves to vote; a
+    // player without one (all of Money Padel) votes as the name chosen in
+    // Who are you? -- Admins see every vote and can remove any.
+    match /gamePolls/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /gamePollVotes/{id} {
+      allow read: if isAdmin() || isMe(resource.data.voter);
+      allow create, update: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['poll', 'voter', 'pick', 'at'])
+        && request.resource.data.pick in [0, 1]
+        && request.resource.data.voter is string
+        && id == request.resource.data.poll + '__' + request.resource.data.voter
+        && get(/databases/$(database)/documents/gamePolls/$(request.resource.data.poll)).data.open == true
+        && !(request.resource.data.voter in get(/databases/$(database)/documents/gamePolls/$(request.resource.data.poll)).data.players)
+        && (isMe(request.resource.data.voter)
+            || !exists(/databases/$(database)/documents/playerLogins/$(request.resource.data.voter))));
+      allow delete: if isAdmin();
+    }
+
     // Who is an Admin. Each Admin may read their own entry (the app checks it
     // at sign-in); nobody may write it -- the console does that.
     match /admins/{uid} {
