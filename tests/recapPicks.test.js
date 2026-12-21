@@ -36,6 +36,17 @@ test('picks: a game of the week; the group\'s shock replaces the rating-gap one;
   assert.strictEqual(other.shock.match.id, 'c');
 });
 
+// Shaun, 21 Dec: "In the Game of the week in weekly recap, I want to be able
+// to add multiple games. This includes Biggest Shock".
+test('several games of the week and several shocks, in date order, each with its gap', () => {
+  const r = R.build({ matches: MATCHES, journey: JOURNEY, start: '2026-11-09',
+    picks: { highlight: { matchIds: ['d', 'a', 'x'], note: 'two classics' }, shock: { matchIds: ['c', 'a'] } } });
+  assert.deepStrictEqual(r.highlight.items.map((i) => i.match.id), ['a', 'd'], 'next week\'s game is ignored');
+  assert.strictEqual(r.highlight.note, 'two classics');
+  assert.deepStrictEqual(r.shock.items.map((i) => [i.match.id, i.gap]), [['a', 100], ['c', 300]]);
+  assert.strictEqual(r.shock.picked, true);
+});
+
 maybe('Weekly recap: an Admin picks the game of the week and the biggest shock; saved for everyone; players see them, not the picker', async () => {
   const app = await H.open({ now: '2026-12-15T10:00:00.000Z', viewport: { width: 390, height: 844 } });
   try {
@@ -46,17 +57,18 @@ maybe('Weekly recap: an Admin picks the game of the week and the biggest shock; 
       document.querySelector('#tabrow .tab-btn[data-tab="summary"]').click();
       summaryMode = 'weekly'; renderSummary();
       await ensureRecapPicks();
-      const out = { closed: !document.getElementById('recapPickHighlight') && !!document.getElementById('recapPicksToggle') };
+      const out = { closed: !document.querySelector('[data-recap-pick]') && !!document.getElementById('recapPicksToggle') };
       document.getElementById('recapPicksToggle').click();
-      const hl = document.getElementById('recapPickHighlight'), sh = document.getElementById('recapPickShock');
-      out.options = hl.options.length - 1;
+      const hl = [...document.querySelectorAll('[data-recap-pick="highlight"]')], sh = [...document.querySelectorAll('[data-recap-pick="shock"]')];
+      out.options = hl.length;
       out.weekGames = getAllApprovedMatches().filter((m) => m.date >= recapWeek && m.date <= WeeklyRecap.weekEnd(recapWeek)).length;
-      out.autoLabel = sh.options[0].textContent;
-      hl.value = hl.options[1].value;
+      out.autoLabel = document.querySelector('[data-recap-pick="shock"]').closest('.fg-row').querySelector('.section-sub').textContent;
+      hl[0].checked = true; hl[1].checked = true;
       document.getElementById('recapPickHighlightNote').value = 'The rematch everyone wanted';
-      sh.value = hl.options[hl.options.length - 1].value;
+      sh[sh.length - 1].checked = true; sh[0].checked = true;
       document.getElementById('recapPickShockNote').value = 'We all called it';
-      const pickedShock = sh.value;
+      const pickedShock = [sh[0].value, sh[sh.length - 1].value];
+      out.pickedHighlight = [hl[0].value, hl[1].value];
       document.getElementById('recapPicksSave').click();
       await new Promise((res) => setTimeout(res, 50));
       const writes = window.__writes.filter((w) => w.id === 'moneypadel_recap_picks').map((w) => JSON.parse(w.doc.value));
@@ -74,14 +86,15 @@ maybe('Weekly recap: an Admin picks the game of the week and the biggest shock; 
     });
     assert.ok(r.closed, 'the picker starts folded');
     assert.strictEqual(r.options, r.weekGames, 'every game of the week, and only those');
-    assert.match(r.autoLabel, /^Automatic/);
+    assert.match(r.autoLabel, /None ticked: the biggest rating upset/);
     assert.strictEqual(r.saved.highlight.note, 'The rematch everyone wanted');
-    assert.strictEqual(r.saved.shock.matchId, r.pickedShock);
+    assert.deepStrictEqual(r.saved.highlight.matchIds, r.pickedHighlight);
+    assert.deepStrictEqual(r.saved.shock.matchIds, r.pickedShock);
     assert.strictEqual(r.msg, 'Saved.');
-    assert.ok(r.items.some((t) => /Game of the week .*The rematch everyone wanted/i.test(t)), r.items.join(' | '));
-    assert.ok(r.items.some((t) => /Biggest shock .*We all called it/i.test(t)));
-    assert.match(r.copied, /⭐ Game of the week: .*The rematch everyone wanted/);
-    assert.match(r.copied, /😱 Biggest shock: .*We all called it/);
+    assert.ok(r.items.some((t) => /Game of the week\(s\) .*; .*The rematch everyone wanted/i.test(t)), r.items.join(' | '));
+    assert.ok(r.items.some((t) => /Biggest Shock\(s\) .*; .*We all called it/i.test(t)));
+    assert.match(r.copied, /⭐ Game of the week\(s\): .*; .*The rematch everyone wanted/);
+    assert.match(r.copied, /😱 Biggest Shock\(s\): .*; .*We all called it/);
     assert.strictEqual(r.player.picker, false);
     assert.ok(r.player.items.some((t) => /Game of the week/i.test(t)));
     assert.deepStrictEqual(app.pageErrors, []);
@@ -106,15 +119,15 @@ maybe('Weekly recap › Community work: tick several games; saved; one line list
       summaryMode = 'weekly'; renderSummary();
       await ensureRecapPicks();
       recapPicksOpen = true; renderWeeklyRecap();
-      const boxes = [...document.querySelectorAll('[data-recap-community]')];
+      const boxes = [...document.querySelectorAll('[data-recap-pick="community"]')];
       boxes.slice(0, 2).forEach((b) => { b.checked = true; });
       document.getElementById('recapPickCommunityNote').value = 'Tier A helping out';
       document.getElementById('recapPicksSave').click();
       await new Promise((res) => setTimeout(res, 50));
       const saved = window.__writes.filter((w) => w.id === 'moneypadel_recap_picks').map((w) => JSON.parse(w.doc.value)).at(-1)[recapWeek];
       const line = [...document.querySelectorAll('#weeklyRecap .recap-item')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).find((t) => /community work/i.test(t));
-      return { boxes: boxes.length, saved: saved.community, chosen: boxes.slice(0, 2).map((b) => b.dataset.recapCommunity), line,
-        stillTicked: [...document.querySelectorAll('[data-recap-community]')].filter((b) => b.checked).length, text: recapText(recapData().recap) };
+      return { boxes: boxes.length, saved: saved.community, chosen: boxes.slice(0, 2).map((b) => b.value), line,
+        stillTicked: [...document.querySelectorAll('[data-recap-pick="community"]')].filter((b) => b.checked).length, text: recapText(recapData().recap) };
     });
     assert.ok(r.boxes >= 2);
     assert.deepStrictEqual(r.saved.matchIds, r.chosen);

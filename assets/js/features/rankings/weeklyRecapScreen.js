@@ -38,7 +38,7 @@ function recapLines(r){
     ? `${plural(r.games, 'game', 'games')} · ${plural(r.players, 'player', 'players')}${r.rotations ? ` · ${plural(r.rotations, 'rotation', 'rotations')}` : ''}`
     : `No games${r.rotations ? ` · ${plural(r.rotations, 'rotation', 'rotations')}` : ''}` });
   if(r.highlight){
-    lines.push({ key: 'highlight', icon: '⭐', title: 'Game of the week', text: recapPickedGameText(r.highlight) });
+    lines.push({ key: 'highlight', icon: '⭐', title: 'Game of the week(s)', text: recapPickedGameText(r.highlight, false) });
   }
   if(r.community){
     lines.push({ key: 'community', icon: '🤝', title: 'Community work', text: r.community.matches.map(recapGameShort).join('; ')
@@ -54,7 +54,7 @@ function recapLines(r){
   }
   if(r.shock){
     const m = r.shock.match;
-    lines.push({ key: 'shock', icon: '😱', title: 'Biggest shock', text: r.shock.picked ? recapPickedGameText(r.shock)
+    lines.push({ key: 'shock', icon: '😱', title: 'Biggest Shock(s)', text: r.shock.picked ? recapPickedGameText(r.shock)
       : `${m.winners.join(' & ')} beat ${m.losers.join(' & ')} ${m.sets.map(s => s.join('-')).join(' ')}, rated ${r.shock.gap} points below them going in` });
   }
   lines.push({ key: 'doughnuts', icon: '🍩', title: 'Doughnuts', text: r.doughnuts
@@ -68,11 +68,10 @@ function recapLines(r){
 
 // A game an Admin picked: the result, the gap if the winners were rated
 // below, and the group's note.
-function recapPickedGameText(p){
-  const m = p.match;
-  const score = (m.sets || []).map(s => s.join('-')).join(' ');
-  const res = m.isDraw ? `${m.winners.join(' & ')} drew with ${m.losers.join(' & ')}` : `${m.winners.join(' & ')} beat ${m.losers.join(' & ')}`;
-  return `${res} ${score}${p.gap ? `, rated ${p.gap} points below them going in` : ''}${p.note ? ` — ${p.note}` : ''}`;
+function recapPickedGameText(p, withGap = true){
+  const items = p.items || [{ match: p.match, gap: p.gap }];
+  const one = (it) => `${recapGameShort(it.match)}${withGap && it.gap ? `, rated ${it.gap} points below them going in` : ''}`;
+  return items.map(one).join('; ') + (p.note ? ` — ${p.note}` : '');
 }
 
 // "Kaz & Len beat Osh & Eli 6-0 6-2" -- one game, short.
@@ -107,12 +106,11 @@ async function saveRecapPicks(week, picks){
   const by = typeof fixtureAdminName === 'function' ? fixtureAdminName() : '';
   const at = new Date().toISOString();
   const clean = {};
-  ['highlight', 'shock'].forEach(k => {
+  ['highlight', 'shock', 'community'].forEach(k => {
     const p = picks[k];
-    if(p && p.matchId) clean[k] = { matchId: p.matchId, note: String(p.note || '').trim().slice(0, 120), by, at };
+    const ids = p ? (Array.isArray(p.matchIds) ? p.matchIds : p.matchId ? [p.matchId] : []).filter(Boolean) : [];
+    if(ids.length) clean[k] = { matchIds: [...new Set(ids)], note: String(p.note || '').trim().slice(0, 120), by, at };
   });
-  const c = picks.community;
-  if(c && Array.isArray(c.matchIds) && c.matchIds.length) clean.community = { matchIds: [...new Set(c.matchIds)], note: String(c.note || '').trim().slice(0, 120), by, at };
   const next = { ...recapPicksState };
   if(Object.keys(clean).length) next[week] = clean; else delete next[week];
   try { await fsSet(STORAGE_KEY_RECAP_PICKS, JSON.stringify(next)); }
@@ -129,25 +127,29 @@ function recapPicksHtml(r){
   if(!games.length) return '';
   const saved = recapPicksState[r.start] || {};
   const label = (m) => `${recapDayLabel(m.date).replace(/ \w+$/, '')} · ${MatchOutcome.describe(m)} ${(m.sets || []).map(s => s.join('-')).join(' ')}`;
-  const opts = (none, chosen) => `<option value="">${none}</option>` + games.map(m => `<option value="${escapeHtml(m.id)}"${chosen === m.id ? ' selected' : ''}>${escapeHtml(label(m))}</option>`).join('');
-  const auto = r.autoShock ? `Automatic · ${MatchOutcome.describe(r.autoShock.match)} (${r.autoShock.gap} pts)` : 'Automatic · none this week';
-  const comm = (saved.community && saved.community.matchIds) || [];
-  const summary = [saved.highlight ? 'game of the week picked' : '', saved.shock ? 'shock picked' : '', comm.length ? `${comm.length} community` : ''].filter(Boolean).join(' · ');
+  const idsOf = (p) => p ? (Array.isArray(p.matchIds) ? p.matchIds : p.matchId ? [p.matchId] : []) : [];
+  const auto = r.autoShock ? `Automatic: ${MatchOutcome.describe(r.autoShock.match)} (${r.autoShock.gap} pts)` : 'Automatic: none this week';
+  const hl = idsOf(saved.highlight), sh = idsOf(saved.shock), comm = idsOf(saved.community);
+  const summary = [hl.length ? `${hl.length} game${hl.length === 1 ? '' : 's'} of the week` : '', sh.length ? `${sh.length} shock${sh.length === 1 ? '' : 's'}` : '', comm.length ? `${comm.length} community` : ''].filter(Boolean).join(' · ');
+  // One tick list per pick: as many games as you like.
+  const ticks = (kind, chosen, label2) => `<div class="recap-community" role="group" aria-label="${label2}">${games.map(m => `<label class="recap-community-game">
+          <input type="checkbox" data-recap-pick="${kind}" value="${escapeHtml(m.id)}"${chosen.includes(m.id) ? ' checked' : ''}>
+          <span>${escapeHtml(label(m))}</span></label>`).join('')}</div>`;
   return foldHeading('recapPicksToggle', '⭐ Pick the week’s games', recapPicksOpen, { summary: escapeHtml(summary || 'Admin') })
     + (recapPicksOpen ? `<div id="recapPicksToggleBody" class="fg-controls recap-picks">
-      <div class="fg-row"><label class="fg-label" for="recapPickHighlight">Game of the week</label>
-        <select id="recapPickHighlight" class="fg-select" data-native="1">${opts('None', saved.highlight && saved.highlight.matchId)}</select>
+      <div class="fg-row"><span class="fg-label">Game of the week(s)</span>
+        <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">Tick as many as you like.</div>
+        ${ticks('highlight', hl, 'Games of the week')}
         <input id="recapPickHighlightNote" class="fg-select" maxlength="120" placeholder="Why it mattered (optional)" value="${escapeHtml(saved.highlight && saved.highlight.note || '')}"></div>
-      <div class="fg-row"><label class="fg-label" for="recapPickShock">Biggest shock</label>
-        <select id="recapPickShock" class="fg-select" data-native="1">${opts(escapeHtml(auto), saved.shock && saved.shock.matchId)}</select>
+      <div class="fg-row"><span class="fg-label">Biggest Shock(s)</span>
+        <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">Tick as many as you like. None ticked: ${escapeHtml(auto.replace(/^Automatic: /, 'the biggest rating upset, '))}.</div>
+        ${ticks('shock', sh, 'Biggest shocks')}
         <input id="recapPickShockNote" class="fg-select" maxlength="120" placeholder="A word on it (optional)" value="${escapeHtml(saved.shock && saved.shock.note || '')}"></div>
       <div class="fg-row"><span class="fg-label">Community work</span>
         <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">Tick as many as you like.</div>
-        <div class="recap-community" role="group" aria-label="Community work games">${games.map(m => `<label class="recap-community-game">
-          <input type="checkbox" data-recap-community="${escapeHtml(m.id)}"${comm.includes(m.id) ? ' checked' : ''}>
-          <span>${escapeHtml(label(m))}</span></label>`).join('')}</div>
+        ${ticks('community', comm, 'Community work games')}
         <input id="recapPickCommunityNote" class="fg-select" maxlength="120" placeholder="A word on it (optional)" value="${escapeHtml(saved.community && saved.community.note || '')}"></div>
-      <div class="section-sub" style="font-size:10.5px;">Saved for everyone: the recap, its picture and the copied text show your picks. Leave Biggest shock on Automatic for the biggest rating upset.</div>
+      <div class="section-sub" style="font-size:10.5px;">Saved for everyone: the recap, its picture and the copied text show your picks. Tick no shock to keep the biggest rating upset.</div>
       <button type="button" class="tab-btn active" id="recapPicksSave">Save picks</button>
       <div class="section-sub" id="recapPicksMsg" role="status">${escapeHtml(recapPicksMsg)}</div>
     </div>` : '');
@@ -159,10 +161,11 @@ function wireRecapPicks(r){
   if(save) save.onclick = async () => {
     const val = (id) => (document.getElementById(id) || {}).value || '';
     save.disabled = true;
+    const ticked = (kind) => [...document.querySelectorAll(`[data-recap-pick="${kind}"]`)].filter(b => b.checked).map(b => b.value);
     const res = await saveRecapPicks(r.start, {
-      highlight: { matchId: val('recapPickHighlight'), note: val('recapPickHighlightNote') },
-      shock: { matchId: val('recapPickShock'), note: val('recapPickShockNote') },
-      community: { matchIds: [...document.querySelectorAll('[data-recap-community]')].filter(b => b.checked).map(b => b.dataset.recapCommunity), note: val('recapPickCommunityNote') },
+      highlight: { matchIds: ticked('highlight'), note: val('recapPickHighlightNote') },
+      shock: { matchIds: ticked('shock'), note: val('recapPickShockNote') },
+      community: { matchIds: ticked('community'), note: val('recapPickCommunityNote') },
     });
     recapPicksMsg = res.ok ? 'Saved.' : res.message;
     renderWeeklyRecap();
@@ -376,7 +379,7 @@ function renderWeeklyRecap(){
       <span class="recap-body"><b>${escapeHtml(l.title)}</b><span>${escapeHtml(l.text)}</span></span>
       <input type="checkbox" class="recap-pick" data-recap-line="${l.key}"${on ? ' checked' : ''} aria-label="Include ${escapeHtml(l.title)}"></label>`; }).join('')}</div>
     ${recapPicksHtml(recap)}
-    <div class="section-sub" style="font-size:10.5px;">Biggest shock: the win by the pair rated furthest below their opponents going in, unless an Admin has picked one. Bad week: the biggest rating fall over the week, if ${WeeklyRecap.BAD_WEEK_POINTS} points or more. Rotations are not counted as games.</div>
+    <div class="section-sub" style="font-size:10.5px;">Biggest Shock(s): the win by the pair rated furthest below their opponents going in, unless an Admin has picked some. Bad week: the biggest rating fall over the week, if ${WeeklyRecap.BAD_WEEK_POINTS} points or more. Rotations are not counted as games.</div>
     <div class="recap-actions">
       <button class="tab-btn active" id="recapPicture">🖼 Share recap picture</button>
       <button class="preset-btn" id="recapCopy">📋 Copy recap text</button>

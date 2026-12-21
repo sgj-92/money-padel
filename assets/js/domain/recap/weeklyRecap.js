@@ -19,7 +19,8 @@
 //     ... Sometimes as a group we know what the biggest shock was"): an
 //     Admin's choice of the week's game of the week, and of its biggest
 //     shock in place of the rating-gap one. `picks` = { highlight, shock },
-//     each { matchId, note } or absent. A pick of a game not in the week is
+//     each { matchIds, note } (any number of games, 21 Dec; an older
+//     { matchId } still reads) or absent. A pick of a game not in the week is
 //     ignored.
 //   * Community work (Shaun, 15 Dec): any number of the week's games an
 //     Admin marks as community work, `picks.community` = { matchIds, note }.
@@ -111,18 +112,25 @@
       if (!shock || g > shock.gap) shock = { match: m, gap: Math.round(g) };
     });
     const p = picks || {};
+    // Each pick names any number of the week's games (Shaun, 21 Dec: "I want
+    // to be able to add multiple games"): { matchIds, note }, or the older
+    // single { matchId, note }. Date order; games outside the week ignored.
+    const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+    const pickedGames = (pick) => {
+      if (!pick) return [];
+      const ids = Array.isArray(pick.matchIds) ? pick.matchIds : pick.matchId ? [pick.matchId] : [];
+      return games.filter((x) => ids.includes(x.id)).sort(byDate);
+    };
     const picked = (pick) => {
-      const m = pick && pick.matchId ? games.find((x) => x.id === pick.matchId) : null;
-      if (!m) return null;
-      const g = m.isDraw ? null : gapOf(m);
-      return { match: m, gap: g !== null && g > 0 ? Math.round(g) : null, note: String(pick.note || '').trim(), picked: true };
+      const list = pickedGames(pick);
+      if (!list.length) return null;
+      const items = list.map((m) => { const g = m.isDraw ? null : gapOf(m); return { match: m, gap: g !== null && g > 0 ? Math.round(g) : null }; });
+      return { items, match: items[0].match, gap: items[0].gap, note: String(pick.note || '').trim(), picked: true };
     };
     const autoShock = shock;
     shock = picked(p.shock) || shock;
     const highlight = picked(p.highlight);
-    const communityIds = (p.community && Array.isArray(p.community.matchIds)) ? p.community.matchIds : [];
-    const communityGames = games.filter((x) => communityIds.includes(x.id))
-      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.id).localeCompare(String(b.id), undefined, { numeric: true })));
+    const communityGames = pickedGames(p.community);
     const community = communityGames.length ? { matches: communityGames, note: String(p.community.note || '').trim() } : null;
 
     let bad = null;
