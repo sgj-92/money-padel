@@ -38,7 +38,7 @@ function recapLines(r){
     ? `${plural(r.games, 'game', 'games')} · ${plural(r.players, 'player', 'players')}${r.rotations ? ` · ${plural(r.rotations, 'rotation', 'rotations')}` : ''}`
     : `No games${r.rotations ? ` · ${plural(r.rotations, 'rotation', 'rotations')}` : ''}` });
   if(r.highlight){
-    lines.push({ key: 'highlight', icon: '⭐', title: 'Game of the week(s)', text: recapPickedGameText(r.highlight, false) });
+    lines.push({ key: 'highlight', icon: '⭐', title: 'Game(s) of the week', text: recapPickedGameText(r.highlight, false) });
   }
   if(r.community){
     lines.push({ key: 'community', icon: '🤝', title: 'Community work', text: r.community.matches.map(recapGameShort).join('; ')
@@ -137,7 +137,7 @@ function recapPicksHtml(r){
           <span>${escapeHtml(label(m))}</span></label>`).join('')}</div>`;
   return foldHeading('recapPicksToggle', '⭐ Pick the week’s games', recapPicksOpen, { summary: escapeHtml(summary || 'Admin') })
     + (recapPicksOpen ? `<div id="recapPicksToggleBody" class="fg-controls recap-picks">
-      <div class="fg-row"><span class="fg-label">Game of the week(s)</span>
+      <div class="fg-row"><span class="fg-label">Game(s) of the week</span>
         <div class="section-sub" style="margin:0 0 6px; font-size:10.5px;">Tick as many as you like.</div>
         ${ticks('highlight', hl, 'Games of the week')}
         <input id="recapPickHighlightNote" class="fg-select" maxlength="120" placeholder="Why it mattered (optional)" value="${escapeHtml(saved.highlight && saved.highlight.note || '')}"></div>

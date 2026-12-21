@@ -91,12 +91,12 @@ maybe('Weekly recap: an Admin picks the game of the week and the biggest shock; 
     assert.deepStrictEqual(r.saved.highlight.matchIds, r.pickedHighlight);
     assert.deepStrictEqual(r.saved.shock.matchIds, r.pickedShock);
     assert.strictEqual(r.msg, 'Saved.');
-    assert.ok(r.items.some((t) => /Game of the week\(s\) .*; .*The rematch everyone wanted/i.test(t)), r.items.join(' | '));
+    assert.ok(r.items.some((t) => /Game\(s\) of the week .*; .*The rematch everyone wanted/i.test(t)), r.items.join(' | '));
     assert.ok(r.items.some((t) => /Biggest Shock\(s\) .*; .*We all called it/i.test(t)));
-    assert.match(r.copied, /⭐ Game of the week\(s\): .*; .*The rematch everyone wanted/);
+    assert.match(r.copied, /⭐ Game\(s\) of the week: .*; .*The rematch everyone wanted/);
     assert.match(r.copied, /😱 Biggest Shock\(s\): .*; .*We all called it/);
     assert.strictEqual(r.player.picker, false);
-    assert.ok(r.player.items.some((t) => /Game of the week/i.test(t)));
+    assert.ok(r.player.items.some((t) => /Game\(s\) of the week/i.test(t)));
     assert.deepStrictEqual(app.pageErrors, []);
   } finally { await app.close(); }
 });
