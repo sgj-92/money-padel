@@ -12,11 +12,11 @@
 // The year's games are read past the Season setting (Me › Season), so the
 // 2026 Wrapped still shows 2026 once the 2027 season has begun. Money Padel's
 // April–May games (unverified, display-only, HISTORICAL_DISPLAY_MATCHES) are
-// included by default and can be left out; they never reach a rating figure.
+// left out by default and can be ticked in; they never reach a rating figure.
 // Loads before leagueScreen.js; declarations only.
 
 let wrappedYear = null;            // null = the latest year with games
-let wrappedWithEarly = true;       // include the unverified April–May block
+let wrappedWithEarly = false;      // include the unverified April–May block (off by default: Shaun, 31 Dec)
 let wrappedPlayer = null;          // the "Your year" player; null = the viewer
 
 function wrappedEarlyMatches(year){
@@ -115,7 +115,7 @@ function wrappedYourHtml(w){
   const viewer = typeof getCurrentViewer === 'function' ? getCurrentViewer() : null;
   const who = (wrappedPlayer && names.includes(wrappedPlayer)) ? wrappedPlayer : (viewer && names.includes(viewer.name) ? viewer.name : names[0]);
   const me = YearWrapped.forPlayer(w, playerIdFor(who));
-  const pick = `<div class="fg-row"><label class="fg-label" for="wrPlayer">Player</label><select id="wrPlayer" class="fg-select" data-native="1">${names.map(n => `<option value="${escapeHtml(n)}"${n === who ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select></div>`;
+  const pick = `<div class="fg-row wr-pick"><label class="fg-label" for="wrPlayer">Player</label><select id="wrPlayer" class="fg-select" data-native="1">${names.map(n => `<option value="${escapeHtml(n)}"${n === who ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select></div>`;
   if(!me) return wrCard('wrYou', `👤 Your ${w.year}`, pick, 'Your year');
   const rec = `${me.wins}W${me.draws ? ` ${me.draws}D` : ''} ${me.losses}L`;
   const body = pick + `<div class="wr-you-name">${escapeHtml(me.label)}</div>
@@ -140,8 +140,10 @@ function renderWrapped(){
   const yearSel = years.length > 1 ? `<div class="fg-row"><label class="fg-label" for="wrYear">Year</label><select id="wrYear" class="fg-select">${years.map(v => `<option value="${v}"${String(v) === String(y) ? ' selected' : ''}>${v}</option>`).join('')}</select></div>` : '';
   const early = w.earlyCount ? `<label class="recap-with-fixtures"><input type="checkbox" id="wrEarly"${wrappedWithEarly ? ' checked' : ''}> Include the ${w.earlyCount} April–May games (not verified; never in a rating)</label>` : '';
   let html = `<div class="wr">${yearSel}
-    <div class="wr-hero"><div class="wr-hero-kicker">${escapeHtml(CLUB.name)}</div><div class="wr-hero-title">${y} Wrapped</div>
+    <div class="wr-hero" id="wrHero"><div class="wr-hero-kicker">${escapeHtml(CLUB.name)}</div><div class="wr-hero-title">${y} Wrapped</div>
       <div class="wr-hero-sub">${wrPlural(c.matches, 'match', 'matches')} · ${wrPlural(c.players, 'player', 'players')}</div></div>
+    <div class="wr-share-all"><button type="button" class="tab-btn active" id="wrShareAll">🖼 Share all of ${y} Wrapped</button>
+      <div class="section-sub" id="wrShareAllMsg" role="status"></div></div>
     ${early}`;
 
   html += wrCard('wrNumbers', `🎉 ${y} in numbers`, `<div class="wr-stats">
@@ -206,14 +208,64 @@ function renderWrapped(){
   }
 
   html += wrappedYourHtml(w);
-  html += `<div class="section-sub wr-note">Counted from every ${y} match${w.earlyCount && wrappedWithEarly ? ', the April–May games included' : ''}. Rating figures are the engine’s own moves, from rated matches only. Tap a camera to share that card as a picture.</div></div>`;
+  html += `<div class="section-sub wr-note">Counted from every ${y} match${w.earlyCount && wrappedWithEarly ? ', the April–May games included' : ''}. Rating figures are the engine’s own moves, from rated matches only. Tap a camera to share that card as a picture, or Share all for every card.</div></div>`;
   content.innerHTML = html;
 
   wireSectionShare(content);
+  const all = document.getElementById('wrShareAll');
+  if(all) all.onclick = () => wrappedShareAll(all, y);
   const ys = document.getElementById('wrYear');
   if(ys) ys.onchange = () => { wrappedYear = ys.value; renderWrapped(); };
   const e = document.getElementById('wrEarly');
   if(e) e.onchange = () => { wrappedWithEarly = e.checked; renderWrapped(); };
   const p = document.getElementById('wrPlayer');
   if(p) p.onchange = () => { wrappedPlayer = p.value; renderWrapped(); const you = document.getElementById('wrYou'); if(you) you.scrollIntoView({ block: 'start' }); };
+}
+
+// ---- Share all (Shaun, 31 Dec: "Add a share-all button for the whole
+// Wrapped") -------------------------------------------------------------------
+// One picture per card, the cover first, so each stays readable in WhatsApp
+// (one tall picture is shrunk until it can't be read). They are made first,
+// then a second tap shares them all at once: a phone opens its share sheet
+// only straight from a tap.
+async function wrappedPictures(year){
+  const ids = ['wrHero'].concat([...document.querySelectorAll('#summaryContent .wr-card')].map(c => c.id));
+  const files = [];
+  for(const id of ids){
+    const el = document.getElementById(id);
+    if(!el) continue;
+    const head = el.querySelector('.wr-heading');
+    const title = id === 'wrHero' ? '' : `${year} Wrapped · ${head ? head.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim() : ''}`;
+    const cv = await capturePicture(el, { title, clean: true });
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    files.push({ file: new File([blob], `${CLUB.fileSlug}-${year}-wrapped-${String(files.length + 1).padStart(2, '0')}-${id.replace(/^wr/, '').toLowerCase()}.png`, { type: 'image/png' }), url: cv.toDataURL('image/png') });
+  }
+  return files;
+}
+
+async function wrappedShareAll(btn, year){
+  const say = (t) => { const m = document.getElementById('wrShareAllMsg'); if(m) m.textContent = t; };
+  btn.disabled = true; say('Making the pictures…');
+  let made;
+  try { made = await wrappedPictures(year); }
+  catch(e){ btn.disabled = false; say('Could not make the pictures.'); return; }
+  btn.disabled = false; say('');
+  const sheet = document.createElement('div');
+  sheet.className = 'capture-sheet wr-share-sheet';
+  sheet.innerHTML = `<div class="capture-sheet-panel">
+      <div class="wr-share-strip">${made.map((f, i) => `<img alt="Picture ${i + 1}" src="${f.url}">`).join('')}</div>
+      <div class="capture-size">${made.length} pictures</div>
+      <div class="capture-actions">
+        <button type="button" class="capture-go" data-wr-share>${navigator.share ? `Share all ${made.length}` : `Save all ${made.length}`}</button>
+        <button type="button" data-wr-close>Done</button>
+      </div>
+      <div class="capture-msg" data-wr-msg></div>
+    </div>`;
+  document.body.appendChild(sheet);
+  const msg = (t) => { sheet.querySelector('[data-wr-msg]').textContent = t; };
+  sheet.querySelector('[data-wr-close]').onclick = () => sheet.remove();
+  sheet.querySelector('[data-wr-share]').onclick = async () => {
+    const how = await CardPainter.share(made.map(f => f.file), { title: `${CLUB.name} — ${year} Wrapped` });
+    msg(how === 'shared' ? 'Shared.' : how === 'saved' ? 'Saved to your downloads.' : how === 'ready' ? 'Tap Share again.' : '');
+  };
 }

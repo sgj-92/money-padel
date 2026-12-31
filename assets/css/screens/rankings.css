@@ -1140,3 +1140,8 @@
 .wr-tier{ display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; font-size: 13px; }
 .wr-tier-badge{ display: inline-flex; width: 22px; height: 22px; border-radius: 6px; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: rgba(var(--gold-rgb), .18); color: var(--gold-bright); }
 .wr-you-name{ font-family: var(--font-display, serif); font-size: 22px; color: var(--gold-bright); margin: 8px 0 0; }
+.wr-share-all{ margin: 0 0 10px; }
+.wr-share-all .tab-btn{ width: 100%; }
+.capture-clean .wr-pick{ display: none; }
+.wr-share-strip{ display: flex; align-items: flex-start; gap: 8px; overflow-x: auto; max-height: 46dvh; padding-bottom: 4px; }
+.wr-share-sheet .wr-share-strip img{ width: 140px !important; height: auto !important; max-height: 44dvh; object-fit: contain; object-position: top; border-radius: 8px; flex: none; border: 1px solid var(--surface-border, var(--line)); }

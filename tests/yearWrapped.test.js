@@ -116,12 +116,44 @@ maybe('Year Wrapped reads past the Season setting: on the 2027 season, 2026 is s
   const app = await H.open({ now: '2027-01-05T10:00:00.000Z', viewport: { width: 390, height: 844 } });
   try {
     const r = await app.run(() => {
-      const all = V3_MATCHES.filter((m) => m.date.slice(0, 4) === '2026').length + HISTORICAL_DISPLAY_MATCHES.filter((m) => m.date.slice(0, 4) === '2026').length;
+      const all = V3_MATCHES.filter((m) => m.date.slice(0, 4) === '2026').length;   // the April–May games are out by default
       document.querySelector('#tabrow .tab-btn[data-tab="summary"]').click();
       summaryMode = 'wrapped'; renderSummary();
       return { all, shown: wrappedData().w.club.matches, scoped: getAllApprovedMatches().length };
     });
     assert.strictEqual(r.shown, r.all);
     assert.ok(r.scoped < r.all, 'the 2027 season itself holds fewer');
+  } finally { await app.close(); }
+});
+
+maybe('Year Wrapped: the April–May games are left out unless ticked; Share all makes a picture of the cover and every card, then shares them together', async () => {
+  const app = await H.open({ now: '2026-12-31T10:00:00.000Z', viewport: { width: 390, height: 844 } });
+  try {
+    const r = await app.run(async () => {
+      const shared = [];
+      CardPainter.share = async (files) => { shared.push(files.map((f) => f.name)); return 'shared'; };
+      document.querySelector('#tabrow .tab-btn[data-tab="summary"]').click();
+      summaryMode = 'wrapped'; renderSummary();
+      const before = wrappedData().w.club.matches;
+      const box = document.getElementById('wrEarly');
+      const unticked = !box.checked;
+      box.checked = true; box.dispatchEvent(new Event('change'));
+      const withEarly = wrappedData().w.club.matches;
+      box.checked = false; document.getElementById('wrEarly').checked = false; wrappedWithEarly = false; renderWrapped();
+      const cards = document.querySelectorAll('#summaryContent .wr-card').length;
+      document.getElementById('wrShareAll').click();
+      for (let k = 0; k < 300 && !document.querySelector('[data-wr-share]'); k++) await new Promise((res) => setTimeout(res, 50));
+      const thumbs = document.querySelectorAll('.wr-share-strip img').length;
+      document.querySelector('[data-wr-share]').click();
+      await new Promise((res) => setTimeout(res, 50));
+      return { unticked, before, withEarly, early: HISTORICAL_DISPLAY_MATCHES.length, cards, thumbs, shared };
+    });
+    assert.ok(r.unticked, 'off by default');
+    assert.strictEqual(r.withEarly - r.before, r.early);
+    assert.strictEqual(r.thumbs, r.cards + 1, 'the cover and every card');
+    assert.strictEqual(r.shared.length, 1);
+    assert.strictEqual(r.shared[0].length, r.cards + 1, 'shared together, in one go');
+    assert.match(r.shared[0][0], /2026-wrapped-01-hero\.png$/);
+    assert.deepStrictEqual(app.pageErrors, []);
   } finally { await app.close(); }
 });
